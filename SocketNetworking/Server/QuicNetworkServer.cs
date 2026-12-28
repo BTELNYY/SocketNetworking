@@ -11,6 +11,7 @@ using SocketNetworking.Client;
 using SocketNetworking.Misc;
 using SocketNetworking.Shared;
 using SocketNetworking.Shared.Events;
+using SocketNetworking.Shared.Transports;
 
 namespace SocketNetworking.Server
 {
@@ -117,9 +118,13 @@ namespace SocketNetworking.Server
                         {
                             try
                             {
-                                Log.Info($"Connecting client {counter} from {connection.RemoteEndPoint.Address}:{connection.RemoteEndPoint.Port}");
-                                QuicNetworkClient client = (QuicNetworkClient)Activator.CreateInstance(ClientType);
                                 QuicStream stream = await connection.AcceptInboundStreamAsync();
+                                InitialConnectionDatagram datagram = new InitialConnectionDatagram();
+                                byte[] buff = new byte[datagram.GetLength()];
+                                stream.Read(buff, 0, datagram.GetLength());
+                                datagram.Deserialize(buff);
+                                QuicNetworkClient client = (QuicNetworkClient)Activator.CreateInstance(ClientType);
+                                Log.Info($"Connecting client {counter} from {connection.RemoteEndPoint.Address}:{connection.RemoteEndPoint.Port}");
                                 client.QuicTransport.Connection = connection;
                                 client.QuicTransport.Stream = stream;
                                 client.InitRemoteClient(counter, client.QuicTransport);

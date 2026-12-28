@@ -9,6 +9,7 @@ using SocketNetworking.Shared.Serialization;
 
 namespace SocketNetworking.Shared.Streams
 {
+    [Obsolete("Use NetworkChannel API")]
     public class NetworkSyncedStream : Stream
     {
         /// <summary>

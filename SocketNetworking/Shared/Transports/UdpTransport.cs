@@ -252,11 +252,16 @@ namespace SocketNetworking.Shared.Transports
             }
         }
 
+        public override int MaximumSendBytes => 65507;
+
         public override Exception Send(byte[] data, IPEndPoint destination)
         {
-            //Log.GlobalDebug($"Sending data on: {LocalEndPoint.Address}:{LocalEndPoint.Port}, To: {destination.Address}:{destination.Port}");
             try
             {
+                if (data.Length > MaximumSendBytes)
+                {
+                    throw new ArgumentException($"Data is too long! Maximum is {MaximumSendBytes}, Got {data.Length}");
+                }
                 if (_hasConnected)
                 {
                     Log.GlobalWarning("Tried to send data to random host while connected!");

@@ -107,6 +107,10 @@ namespace SocketNetworking.Server
                 }
                 _ = Task.Run(() =>
                 {
+                    InitialConnectionDatagram datagram = new InitialConnectionDatagram();
+                    byte[] buff = new byte[datagram.GetLength()];
+                    socket.GetStream().Read(buff, 0, datagram.GetLength());
+                    datagram.Deserialize(buff);
                     IPEndPoint remoteIpEndPoint = socket.Client.RemoteEndPoint as IPEndPoint;
                     Log.Info($"Connecting client {counter} from {remoteIpEndPoint.Address}:{remoteIpEndPoint.Port} on TCP.");
                     MixedNetworkClient client = (MixedNetworkClient)Activator.CreateInstance(ClientType);
@@ -180,11 +184,11 @@ namespace SocketNetworking.Server
                 }
                 try
                 {
-                    byte[] Receive = udpClient.Receive(ref listener);
+                    byte[] recieve = udpClient.Receive(ref listener);
                     IPEndPoint remoteIpEndPoint = listener;
                     if (!_udpClients.ContainsKey(remoteIpEndPoint))
                     {
-                        ByteReader reader = new ByteReader(Receive);
+                        ByteReader reader = new ByteReader(recieve);
                         int netId = reader.ReadInt();
                         int passKey = reader.ReadInt();
                         Log.Info($"Connecting client {netId} from {remoteIpEndPoint.Address}:{remoteIpEndPoint.Port} on UDP.");
@@ -208,7 +212,7 @@ namespace SocketNetworking.Server
                     {
                         MixedNetworkClient client = _udpClients[remoteIpEndPoint];
                         client.UDPFailures = 0;
-                        client.UdpTransport.ServerReceive(Receive, remoteIpEndPoint);
+                        client.UdpTransport.ServerReceive(recieve, remoteIpEndPoint);
                     }
                 }
                 catch (Exception ex)

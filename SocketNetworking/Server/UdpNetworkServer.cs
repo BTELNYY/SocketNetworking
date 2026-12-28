@@ -46,10 +46,12 @@ namespace SocketNetworking.Server
                 {
                     continue;
                 }
-                byte[] Receive = udpClient.Receive(ref listener);
+                byte[] receive = udpClient.Receive(ref listener);
                 IPEndPoint remoteIpEndPoint = listener;
                 if (!_udpClients.ContainsKey(remoteIpEndPoint))
                 {
+                    InitialConnectionDatagram datagram = new InitialConnectionDatagram();
+                    datagram.Deserialize(receive);
                     Log.GlobalInfo($"Connecting client {counter} from {remoteIpEndPoint.Address}:{remoteIpEndPoint.Port}");
                     NetworkClient client = (NetworkClient)Activator.CreateInstance(ClientType);
                     UdpTransport transport = new UdpTransport();
@@ -58,7 +60,7 @@ namespace SocketNetworking.Server
                     client.InitRemoteClient(counter, transport);
                     AddClient(client, counter);
                     _udpClients.Add(remoteIpEndPoint, client as UdpNetworkClient);
-                    transport.ServerReceive(Receive, remoteIpEndPoint);
+                    transport.ServerReceive(receive, remoteIpEndPoint);
                     ClientConnectRequest disconnect = AcceptClient(client);
                     if (!disconnect.Accepted)
                     {
@@ -84,7 +86,7 @@ namespace SocketNetworking.Server
                 {
                     UdpNetworkClient client = _udpClients[remoteIpEndPoint];
                     UdpTransport transport = client.UdpTransport;
-                    transport.ServerReceive(Receive, remoteIpEndPoint);
+                    transport.ServerReceive(receive, remoteIpEndPoint);
                 }
             }
             Log.GlobalInfo("Shutting down!");

@@ -80,9 +80,20 @@ namespace SocketNetworking.Shared.Transports
         /// </summary>
         public abstract Socket Socket { get; }
 
+        /// <summary>
+        /// Amount of <see langword="byte"/>s that have been sent by this <see cref="NetworkTransport"/>
+        /// </summary>
         public ulong SentBytes { get; protected set; } = 0;
 
+        /// <summary>
+        /// Amount of <see langword="byte"/>s that have been recieved by this <see cref="NetworkTransport"/>
+        /// </summary>
         public ulong ReceivedBytes { get; protected set; } = 0;
+
+        /// <summary>
+        /// The maximum amount of bytes that can be send in a single usage of <see cref="Send(byte[])"/> or any of its overloads/async versions.
+        /// </summary>
+        public virtual int MaximumSendBytes { get; } = -1;
 
         /// <summary>
         /// Connects to a remote host (No DNS lookup is done)

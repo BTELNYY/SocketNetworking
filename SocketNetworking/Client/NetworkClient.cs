@@ -203,6 +203,15 @@ namespace SocketNetworking.Client
 
         }
 
+        public event EventHandler<ChoiceEvent> ChannelOpenRequested;
+
+        internal ChoiceEvent InvokeChannelOpenRequested()
+        {
+            ChoiceEvent evt = new ChoiceEvent(false);
+            ChannelOpenRequested.Invoke(this, evt);
+            return evt;
+        }
+
         #endregion
 
         #region Static Events
@@ -945,6 +954,12 @@ namespace SocketNetworking.Client
                 {
                     throw ex;
                 }
+                InitialConnectionDatagram datagram = new InitialConnectionDatagram()
+                {
+                    ConnectionMode = InitialConnectionDatagram.Mode.Client,
+                    ClientId = 0
+                };
+                Transport.Send(datagram.Serialize().Data);
             }
             catch (Exception ex)
             {
@@ -2851,6 +2866,63 @@ namespace SocketNetworking.Client
         }
 
         #endregion
+
+        #region Streams
+        
+        public void OpenChannel()
+        {
+            if (CurrentClientLocation == ClientLocation.Remote)
+            {
+                NetworkInvokeOnClient((Action<NetworkHandle>)RpcServerRequestChannel, new object[] { });
+            }
+            else
+            {
+                NetworkTransport transport = (NetworkTransport)Activator.CreateInstance(Transport.GetType());
+                transport.Connect(ConnectedHostname, ConnectedPort);
+            }
+        }
+
+        [NetworkInvokable(Direction = NetworkDirection.Server)]
+        private void RpcServerRequestChannel(NetworkHandle handle)
+        {
+            Task.Run(OpenChannel);
+        }
+
+        #endregion
+    }
+
+    public struct InitialConnectionDatagram : IByteSerializable
+    {
+        public Mode ConnectionMode;
+
+        public int ClientId;
+
+        public ByteReader Deserialize(byte[] data)
+        {
+            ByteReader reader = new ByteReader(data);
+            ConnectionMode = (Mode)reader.ReadByte();
+            ClientId = reader.ReadInt();
+            return reader;
+        }
+
+        public int GetLength()
+        {
+            return sizeof(byte) + sizeof(int);
+        }
+
+        public ByteWriter Serialize()
+        {
+            ByteWriter writer = new ByteWriter();
+            writer.WriteByte((byte)ConnectionMode);
+            writer.WriteInt(ClientId);
+            return writer;
+        }
+
+        public enum Mode : byte
+        {
+            Client = 0,
+            Channel = 1,
+        }
     }
 
     /// <summary>

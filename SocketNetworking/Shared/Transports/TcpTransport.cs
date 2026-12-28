@@ -251,7 +251,7 @@ namespace SocketNetworking.Shared.Transports
                         int result = Stream.ReadByte();
                         if (result == -1)
                         {
-                            Log.GlobalError("End of _stream");
+                            Log.GlobalError("End of stream");
                             break;
                         }
                         byte data = (byte)result;

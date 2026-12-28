@@ -86,6 +86,10 @@ namespace SocketNetworking.Server
                             tcpTransport.Close();
                             return;
                         }
+                        InitialConnectionDatagram datagram = new InitialConnectionDatagram();
+                        byte[] buff = new byte[datagram.GetLength()];
+                        tcpTransport.Stream.Read(buff, 0, datagram.GetLength());
+                        datagram.Deserialize(buff);
                         Log.Info($"Connecting client {counter} from {remoteIpEndPoint.Address}:{remoteIpEndPoint.Port}");
                         TcpNetworkClient client = (TcpNetworkClient)Activator.CreateInstance(ClientType);
                         client.InitRemoteClient(counter, tcpTransport);
