@@ -1,5 +1,7 @@
 ﻿using SocketNetworking;
 using SocketNetworking.Client;
+using SocketNetworking.Shared;
+using SocketNetworking.Shared.Messages;
 using SocketNetworking.Shared.NetworkObjects;
 using SocketNetworking.Shared.SyncVars;
 
@@ -24,10 +26,23 @@ namespace Basic.SharedData
             Armor = new NetworkSyncVar<float>(this, 100f, nameof(Armor));
         }
 
+        public override void OnAfterRegister()
+        {
+            base.OnAfterRegister();
+            //Alternatively, use this: NetworkManager.Listen<int>(this, OnIntRecieved);
+            this.Listen<int>(OnIntRecieved);
+        }
+
+        private void OnIntRecieved(INetworkMessage<int> message)
+        {
+            Log.GlobalInfo(message.DataObject.ToString());
+        }
+
         public override void OnNetworkSpawned(NetworkClient spawner)
         {
             base.OnNetworkSpawned(spawner);
             Log.GlobalInfo("Just got spawned by client " + spawner.ClientID);
+            this.SendMessage(1984);
             Name.Value = "Bobo";
             IsAlive.Value = false;
             HP.Value = 0f;
