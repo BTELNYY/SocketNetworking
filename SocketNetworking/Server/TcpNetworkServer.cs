@@ -8,6 +8,8 @@ using SocketNetworking.Client;
 using SocketNetworking.Misc;
 using SocketNetworking.Shared;
 using SocketNetworking.Shared.Events;
+using SocketNetworking.Shared.Serialization;
+using SocketNetworking.Shared.Streams;
 using SocketNetworking.Shared.Transports;
 
 namespace SocketNetworking.Server
@@ -78,7 +80,6 @@ namespace SocketNetworking.Server
                     _ = Task.Run(async () =>
                     {
                         TcpTransport tcpTransport = new TcpTransport(socket);
-                        //tcpTransport.Socket.NoDelay = true;
                         IPEndPoint remoteIpEndPoint = socket.Client.RemoteEndPoint as IPEndPoint;
                         if (remoteIpEndPoint == null)
                         {
@@ -89,31 +90,23 @@ namespace SocketNetworking.Server
                         InitialConnectionDatagram datagram = new InitialConnectionDatagram();
                         byte[] buff = new byte[datagram.GetLength()];
                         tcpTransport.Stream.Read(buff, 0, datagram.GetLength());
-                        datagram.Deserialize(buff);
-                        Log.Info($"Connecting client {counter} from {remoteIpEndPoint.Address}:{remoteIpEndPoint.Port}");
-                        TcpNetworkClient client = (TcpNetworkClient)Activator.CreateInstance(ClientType);
-                        client.InitRemoteClient(counter, tcpTransport);
-                        AddClient(client, counter);
-                        ClientConnectRequest disconnect = AcceptClient(client);
-                        if (!disconnect.Accepted)
+                        ByteReader reader = datagram.Deserialize(buff);
+                        switch (datagram.ConnectionMode)
                         {
-                            await client.DisconnectAsync(disconnect.Message);
-                            socket?.Close();
-                            return;
+                            case InitialConnectionDatagram.Mode.Client:
+                                Log.Info($"Connecting client {counter} from {remoteIpEndPoint.Address}:{remoteIpEndPoint.Port}");
+                                TcpNetworkClient client = (TcpNetworkClient)Activator.CreateInstance(ClientType);
+                                client.InitRemoteClient(counter, tcpTransport);
+                                await OnClientConnected(client);
+                                break;
+                            case InitialConnectionDatagram.Mode.Channel:
+                                ChannelIdentity identity = new ChannelIdentity();
+                                byte[] channelIdent = new byte[identity.GetLength()];
+                                socket.GetStream().Read(channelIdent, 0, identity.GetLength());
+                                identity.Deserialize(channelIdent);
+                                await OnChannelConnected(tcpTransport, datagram, identity);
+                                break;
                         }
-                        CallbackTimer<NetworkClient> callback = new CallbackTimer<NetworkClient>((x) =>
-                        {
-                            if (x == null)
-                            {
-                                return;
-                            }
-                            if (x.CurrentConnectionState != ConnectionState.Connected)
-                            {
-                                x.Disconnect("Failed to handshake in time.");
-                            }
-                        }, client, Config.HandshakeTime);
-                        callback.Start();
-                        InvokeClientConnected(client);
                     });
                     counter++;
                 }

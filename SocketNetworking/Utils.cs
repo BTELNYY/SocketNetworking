@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Security.Cryptography;
 using SocketNetworking.Shared.Serialization;
 
 namespace SocketNetworking
@@ -40,5 +41,16 @@ namespace SocketNetworking
             }
             return result;
         }
+
+        public static byte[] GenerateRandomBytes(int length)
+        {
+            byte[] bytes = new byte[length];
+            using (RandomNumberGenerator rng = RandomNumberGenerator.Create())
+            {
+                rng.GetBytes(bytes);
+            }
+            return bytes;
+        }
+
     }
 }

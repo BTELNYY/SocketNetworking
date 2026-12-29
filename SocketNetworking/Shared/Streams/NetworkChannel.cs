@@ -1,21 +1,25 @@
 ﻿using System;
 using System.IO;
 using System.Linq;
+using SocketNetworking.Shared.Serialization;
 using SocketNetworking.Shared.Transports;
 
 namespace SocketNetworking.Shared.Streams
 {
     public class NetworkChannel : Stream
     {
-        public NetworkChannel(NetworkTransport transport, ChannelFlags flags)
+        public NetworkChannel(NetworkTransport transport, ChannelIdentity identity)
         {
             Transport = transport;
-            Flags = flags;
+            Flags = identity.Flags;
+            Id = identity.Id;
         }
 
         public bool Open { get; set; } = false;
 
         public ChannelFlags Flags { get; }
+
+        public int Id { get; }
 
         public NetworkTransport Transport { get; }
 
@@ -87,6 +91,34 @@ namespace SocketNetworking.Shared.Streams
         }
     }
 
+    public struct ChannelIdentity : IByteSerializable
+    {
+        public ChannelFlags Flags;
+
+        public int Id;
+
+        public ByteReader Deserialize(byte[] data)
+        {
+            ByteReader reader = new ByteReader(data);
+            Flags = (ChannelFlags)reader.ReadByte();
+            Id = reader.ReadInt();
+            return reader;
+        }
+
+        public int GetLength()
+        {
+            return sizeof(byte) + sizeof(int);
+        }
+
+        public ByteWriter Serialize()
+        {
+            ByteWriter writer = new ByteWriter();
+            writer.WriteByte((byte)Flags);
+            writer.WriteInt(Id);
+            return writer;
+        }
+    }
+
     [Flags]
     public enum ChannelFlags : byte
     {
@@ -94,5 +126,6 @@ namespace SocketNetworking.Shared.Streams
         Read = 0b0000001,
         Write = 0b0000010,
         Reliable = 0b0000100,
+        All = 0b11111111,
     }
 }

@@ -21,6 +21,8 @@ namespace Basic.Client
             Client = client;
             client.InitLocalClient();
             client.ClientStopped += Client_Stopped;
+            client.ReadyStateChanged += Client_ReadyStateChanged;
+            client.ChannelOpened += Client_ChannelOpened;
             //This allows untrusted root certificates if you are using it.
             client.AllowUntrustedRootCertificates = true;
             //Accept all streams
@@ -37,6 +39,22 @@ namespace Basic.Client
                 Console.Title = Title.Replace("{id}", client.ClientID.ToString()).Replace("{ms}", client.Latency.ToString()).Replace("{rxb}", client.BytesReceived.ToString()).Replace("{txb}", client.BytesSent.ToString());
             };
             client.Connect("127.0.0.1", 7777);
+        }
+
+        private static void Client_ChannelOpened(SocketNetworking.Shared.Streams.NetworkChannel obj)
+        {
+            Client.Log.Info($"Channel {obj.Id} opened.");
+        }
+
+        private static void Client_ReadyStateChanged(bool old, bool @new)
+        {
+            if (@new)
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    Client.OpenChannel();
+                }
+            }
         }
 
         private static void Client_Stopped()

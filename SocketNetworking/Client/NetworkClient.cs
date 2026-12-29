@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -201,15 +202,6 @@ namespace SocketNetworking.Client
         protected virtual void RemoteAddHeaders(ServerDataPacket packet)
         {
 
-        }
-
-        public event EventHandler<ChoiceEvent> ChannelOpenRequested;
-
-        internal ChoiceEvent InvokeChannelOpenRequested()
-        {
-            ChoiceEvent evt = new ChoiceEvent(false);
-            ChannelOpenRequested.Invoke(this, evt);
-            return evt;
         }
 
         #endregion
@@ -2867,8 +2859,25 @@ namespace SocketNetworking.Client
 
         #endregion
 
-        #region Streams
-        
+        #region Channels
+
+        /// <summary>
+        /// Called when a <see cref="NetworkChannel"/> has been opened and is ready to use.
+        /// </summary>
+        public event Action<NetworkChannel> ChannelOpened;
+
+        internal ConcurrentBag<int> ExpectingChannels { get; } = new ConcurrentBag<int>();
+
+        /// <summary>
+        /// Current list of opened and not opened <see cref="NetworkChannel"/>s.
+        /// </summary>
+        public ConcurrentBag<NetworkChannel> Channels { get; } = new ConcurrentBag<NetworkChannel>();
+
+        private int _channelCounter = 0;
+
+        /// <summary>
+        /// Starts the process of openeing a <see cref="NetworkChannel"/>.
+        /// </summary>
         public void OpenChannel()
         {
             if (CurrentClientLocation == ClientLocation.Remote)
@@ -2877,15 +2886,78 @@ namespace SocketNetworking.Client
             }
             else
             {
-                NetworkTransport transport = (NetworkTransport)Activator.CreateInstance(Transport.GetType());
-                transport.Connect(ConnectedHostname, ConnectedPort);
+                _ = Task.Run(() =>
+                {
+                    int passkey = BitConverter.ToInt32(Utils.GenerateRandomBytes(4), 0);
+                    NetworkTransport transport = (NetworkTransport)Activator.CreateInstance(Transport.GetType());
+                    bool serverExpecting = NetworkInvokeBlockingOnClient<bool>((Func<NetworkHandle, int, bool>)RpcExpectConnectionWithPasskey, 5000, passkey);
+                    if (!serverExpecting)
+                    {
+                        Log.Error("Server is not expecting channels right now.");
+                        return;
+                    }
+                    InitialConnectionDatagram datagram = new InitialConnectionDatagram()
+                    {
+                        ClientId = this.ClientID,
+                        ConnectionMode = InitialConnectionDatagram.Mode.Channel,
+                        PassKey = passkey,
+                    };
+                    transport.Connect(ConnectedHostname, ConnectedPort);
+                    ChannelIdentity identity = new ChannelIdentity()
+                    {
+                        Id = _channelCounter++,
+                        Flags = ChannelFlags.All,
+                    };
+                    ByteWriter hello = datagram.Serialize();
+                    byte[] identityBytes = identity.Serialize().Data;
+                    hello.Write(identityBytes);
+                    transport.Send(hello.Data);
+                    NetworkChannel channel = new NetworkChannel(transport, identity)
+                    {
+                        Open = false
+                    };
+                    Channels.Add(channel);
+                });
             }
+        }
+
+        internal void ChannelOpening(NetworkTransport transport, ChannelIdentity identity)
+        {
+            NetworkChannel channel = new NetworkChannel(transport, identity);
+            Channels.Add(channel);
+            ChannelOpened?.Invoke(channel);
+            _ = Task.Run(() =>
+            {
+                NetworkInvokeOnClient((Action<NetworkHandle, int>)RpcServerFinished, new object[] { identity.Id });
+            });
+        }
+
+        [NetworkInvokable(Direction = NetworkDirection.Server)]
+        private void RpcServerFinished(NetworkHandle handle, int id)
+        {
+            NetworkChannel channel = Channels.FirstOrDefault(x => x.Id == id);
+            if (channel == default)
+            {
+                Log.Error($"Can't find channel with ID {id}");
+                return;
+            }
+            Log.Info("Finished channel open.");
+            channel.Open = true;
+            ChannelOpened?.Invoke(channel);
         }
 
         [NetworkInvokable(Direction = NetworkDirection.Server)]
         private void RpcServerRequestChannel(NetworkHandle handle)
         {
-            Task.Run(OpenChannel);
+            _ = Task.Run(OpenChannel);
+        }
+
+        [NetworkInvokable(Direction = NetworkDirection.Client)]
+        private bool RpcExpectConnectionWithPasskey(NetworkHandle handle, int passkey)
+        {
+            Log.Info("Client said a channel will be opened.");
+            ExpectingChannels.Add(passkey);
+            return true;
         }
 
         #endregion
@@ -2897,17 +2969,20 @@ namespace SocketNetworking.Client
 
         public int ClientId;
 
+        public int PassKey;
+
         public ByteReader Deserialize(byte[] data)
         {
             ByteReader reader = new ByteReader(data);
             ConnectionMode = (Mode)reader.ReadByte();
             ClientId = reader.ReadInt();
+            PassKey = reader.ReadInt();
             return reader;
         }
 
         public int GetLength()
         {
-            return sizeof(byte) + sizeof(int);
+            return sizeof(byte) + sizeof(int) + sizeof(int);
         }
 
         public ByteWriter Serialize()
@@ -2915,6 +2990,7 @@ namespace SocketNetworking.Client
             ByteWriter writer = new ByteWriter();
             writer.WriteByte((byte)ConnectionMode);
             writer.WriteInt(ClientId);
+            writer.WriteInt(PassKey);
             return writer;
         }
 

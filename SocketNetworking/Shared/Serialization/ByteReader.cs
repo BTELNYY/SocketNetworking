@@ -52,6 +52,14 @@ namespace SocketNetworking.Shared.Serialization
 
         private byte[] _workingSetData = new byte[] { };
 
+        public byte[] WorkingSet
+        {
+            get
+            {
+                return _workingSetData;
+            }
+        }
+
         /// <summary>
         /// Represents how many bytes have been removed from the working set compared to the original data, or how many bytes you have read from the array.
         /// </summary>
@@ -74,12 +82,12 @@ namespace SocketNetworking.Shared.Serialization
             _workingSetData = RawData;
         }
 
-        private Stream _stream;
+        //private Stream _stream;
 
-        public ByteReader(Stream stream)
-        {
-            this._stream = stream;
-        }
+        //public ByteReader(Stream stream)
+        //{
+        //    this._stream = stream;
+        //}
 
         public ByteReader(byte[] data, bool showDebug) : this(data)
         {

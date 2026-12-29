@@ -41,6 +41,20 @@ namespace SocketNetworking.Shared.Transports
 
         public QuicNetworkClient QuicClient => Client as QuicNetworkClient;
 
+        public override bool ReadTimeoutSupported => Stream.CanTimeout;
+
+        public override int ReadTimeout
+        {
+            get
+            {
+                return Stream.ReadTimeout;
+            }
+            set
+            {
+                Stream.ReadTimeout = value;
+            }
+        }
+
         public override void Close()
         {
             CloseAsync().Wait();

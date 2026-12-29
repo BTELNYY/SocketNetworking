@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Net;
 using System.Net.Quic;
 using System.Net.Security;
+using System.Net.Sockets;
 using System.Runtime.Versioning;
 using System.Security.Cryptography.X509Certificates;
 using System.Threading.Tasks;
@@ -11,6 +12,8 @@ using SocketNetworking.Client;
 using SocketNetworking.Misc;
 using SocketNetworking.Shared;
 using SocketNetworking.Shared.Events;
+using SocketNetworking.Shared.Serialization;
+using SocketNetworking.Shared.Streams;
 using SocketNetworking.Shared.Transports;
 
 namespace SocketNetworking.Server
@@ -122,33 +125,28 @@ namespace SocketNetworking.Server
                                 InitialConnectionDatagram datagram = new InitialConnectionDatagram();
                                 byte[] buff = new byte[datagram.GetLength()];
                                 stream.Read(buff, 0, datagram.GetLength());
-                                datagram.Deserialize(buff);
-                                QuicNetworkClient client = (QuicNetworkClient)Activator.CreateInstance(ClientType);
-                                Log.Info($"Connecting client {counter} from {connection.RemoteEndPoint.Address}:{connection.RemoteEndPoint.Port}");
-                                client.QuicTransport.Connection = connection;
-                                client.QuicTransport.Stream = stream;
-                                client.InitRemoteClient(counter, client.QuicTransport);
-                                AddClient(client, counter);
-                                ClientConnectRequest disconnect = AcceptClient(client);
-                                if (!disconnect.Accepted)
+                                ByteReader reader = datagram.Deserialize(buff);
+                                QuicTransport transport = new QuicTransport()
                                 {
-                                    await client.DisconnectAsync(disconnect.Message);
-                                    return;
+                                    Connection = connection,
+                                    Stream = stream
+                                };
+                                switch (datagram.ConnectionMode)
+                                {
+                                    case InitialConnectionDatagram.Mode.Client:
+                                        QuicNetworkClient client = (QuicNetworkClient)Activator.CreateInstance(ClientType);
+                                        Log.Info($"Connecting client {counter} from {connection.RemoteEndPoint.Address}:{connection.RemoteEndPoint.Port}");
+                                        client.InitRemoteClient(counter, transport);
+                                        await OnClientConnected(client);
+                                        break;
+                                    case InitialConnectionDatagram.Mode.Channel:
+                                        ChannelIdentity identity = new ChannelIdentity();
+                                        byte[] channelIdent = new byte[identity.GetLength()];
+                                        stream.Read(channelIdent, 0, identity.GetLength());
+                                        identity.Deserialize(channelIdent);
+                                        await OnChannelConnected(transport, datagram, identity);
+                                        break;
                                 }
-                                CallbackTimer<NetworkClient> callback = new CallbackTimer<NetworkClient>((x) =>
-                                {
-                                    if (x == null)
-                                    {
-                                        return;
-                                    }
-                                    if (x.CurrentConnectionState != ConnectionState.Connected)
-                                    {
-                                        x.Disconnect("Failed to handshake in time.");
-                                    }
-                                }, client, Config.HandshakeTime);
-                                callback.Start();
-                                counter++;
-                                InvokeClientConnected(client);
                             }
                             catch (Exception ex)
                             {

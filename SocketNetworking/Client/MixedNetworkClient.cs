@@ -391,4 +391,33 @@ namespace SocketNetworking.Client
             }
         }
     }
+
+    public struct UDPConnectionDatagram : IByteSerializable
+    {
+        public int ClientId;
+
+        public int PassKey;
+
+        public ByteReader Deserialize(byte[] data)
+        {
+            ByteReader reader = new ByteReader(data);
+            ClientId = reader.ReadInt();
+            PassKey = reader.ReadInt();
+            return reader;
+        }
+
+        public int GetLength()
+        {
+            return sizeof(int) * 2;
+        }
+
+        public ByteWriter Serialize()
+        {
+            ByteWriter writer = new ByteWriter();
+            writer.WriteInt(ClientId);
+            writer.WriteInt(PassKey);
+            return writer;
+        }
+    }
+
 }

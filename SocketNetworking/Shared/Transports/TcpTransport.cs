@@ -156,6 +156,20 @@ namespace SocketNetworking.Shared.Transports
 
         public override int DataAmountAvailable => Socket == null ? 0 : Socket.Available;
 
+        public override bool ReadTimeoutSupported => Stream.CanTimeout;
+
+        public override int ReadTimeout
+        {
+            get
+            {
+                return Stream.ReadTimeout;
+            }
+            set
+            {
+                Stream.ReadTimeout = value;
+            }
+        }
+
         public override Exception Connect(string hostname, int port)
         {
             if (TcpSocketClient == null)

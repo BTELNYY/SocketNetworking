@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using SocketNetworking.Client;
 using SocketNetworking.Misc;
 using SocketNetworking.Shared;
@@ -10,6 +11,8 @@ using SocketNetworking.Shared.Events;
 using SocketNetworking.Shared.Messages;
 using SocketNetworking.Shared.NetworkObjects;
 using SocketNetworking.Shared.PacketSystem;
+using SocketNetworking.Shared.Serialization;
+using SocketNetworking.Shared.Streams;
 using SocketNetworking.Shared.Transports;
 
 namespace SocketNetworking.Server
@@ -506,6 +509,49 @@ namespace SocketNetworking.Server
         protected virtual void ServerStartThread()
         {
             throw new NotImplementedException("Trying to use the non-overridden server thread, you should probably override it, do not run the base method!");
+        }
+
+        protected async Task OnClientConnected(NetworkClient client, Action<NetworkClient> onTimerExpire = null)
+        {
+            AddClient(client, client.ClientID);
+            ClientConnectRequest disconnect = AcceptClient(client);
+            if (!disconnect.Accepted)
+            {
+                await client.DisconnectAsync(disconnect.Message);
+                await client.Transport.CloseAsync();
+                return;
+            }
+            CallbackTimer<NetworkClient> callback = new CallbackTimer<NetworkClient>((x) =>
+            {
+                if (x == null)
+                {
+                    return;
+                }
+                if (x.CurrentConnectionState != ConnectionState.Connected)
+                {
+                    x.Disconnect("Failed to handshake in time.");
+                }
+                onTimerExpire?.Invoke(x);
+            }, client, Config.HandshakeTime);
+            callback.Start();
+            InvokeClientConnected(client);
+        }
+
+        protected async Task OnChannelConnected(NetworkTransport transport, InitialConnectionDatagram datagram, ChannelIdentity identity)
+        {
+            NetworkClient client = GetClient(datagram.ClientId);
+            if (client == null)
+            {
+                Log.Error($"Can't find a client by ID: {client}");
+                return;
+            }
+            if (!client.ExpectingChannels.Contains(datagram.PassKey))
+            {
+                Log.Error($"Not expecting {datagram.PassKey} as a passkey.");
+                return;
+            }
+            Log.Info($"Opening channel. ID: {identity.Id}");
+            client.ChannelOpening(transport, identity);
         }
 
         /// <summary>

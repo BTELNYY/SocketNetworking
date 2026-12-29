@@ -81,6 +81,16 @@ namespace SocketNetworking.Shared.Transports
         public abstract Socket Socket { get; }
 
         /// <summary>
+        /// Whether or not the stream supports read timeouts.
+        /// </summary>
+        public abstract bool ReadTimeoutSupported { get; }
+
+        /// <summary>
+        /// Determines the read timeout in milliseconds.
+        /// </summary>
+        public abstract int ReadTimeout { get; set; }
+
+        /// <summary>
         /// Amount of <see langword="byte"/>s that have been sent by this <see cref="NetworkTransport"/>
         /// </summary>
         public ulong SentBytes { get; protected set; } = 0;

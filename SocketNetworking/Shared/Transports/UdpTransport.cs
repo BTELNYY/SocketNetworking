@@ -254,6 +254,20 @@ namespace SocketNetworking.Shared.Transports
 
         public override int MaximumSendBytes => 65507;
 
+        public override bool ReadTimeoutSupported => false;
+
+        public override int ReadTimeout
+        {
+            get
+            {
+                throw new NotSupportedException();
+            }
+            set
+            {
+                throw new NotSupportedException();
+            }
+        }
+
         public override Exception Send(byte[] data, IPEndPoint destination)
         {
             try

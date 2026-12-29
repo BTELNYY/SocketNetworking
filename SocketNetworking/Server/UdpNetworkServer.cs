@@ -7,6 +7,8 @@ using SocketNetworking.Client;
 using SocketNetworking.Misc;
 using SocketNetworking.Shared;
 using SocketNetworking.Shared.Events;
+using SocketNetworking.Shared.Serialization;
+using SocketNetworking.Shared.Streams;
 using SocketNetworking.Shared.Transports;
 
 namespace SocketNetworking.Server
@@ -51,36 +53,27 @@ namespace SocketNetworking.Server
                 if (!_udpClients.ContainsKey(remoteIpEndPoint))
                 {
                     InitialConnectionDatagram datagram = new InitialConnectionDatagram();
-                    datagram.Deserialize(receive);
-                    Log.GlobalInfo($"Connecting client {counter} from {remoteIpEndPoint.Address}:{remoteIpEndPoint.Port}");
-                    NetworkClient client = (NetworkClient)Activator.CreateInstance(ClientType);
-                    UdpTransport transport = new UdpTransport();
-                    transport.UdpClient = udpClient;
+                    ByteReader reader = datagram.Deserialize(receive);
+                    UdpTransport transport = new UdpTransport
+                    {
+                        UdpClient = udpClient
+                    };
                     transport.SetupForServerUse(remoteIpEndPoint, MyEndPoint);
-                    client.InitRemoteClient(counter, transport);
-                    AddClient(client, counter);
-                    _udpClients.Add(remoteIpEndPoint, client as UdpNetworkClient);
-                    transport.ServerReceive(receive, remoteIpEndPoint);
-                    ClientConnectRequest disconnect = AcceptClient(client);
-                    if (!disconnect.Accepted)
+                    switch (datagram.ConnectionMode)
                     {
-                        client.Disconnect(disconnect.Message);
-                        return;
+                        case InitialConnectionDatagram.Mode.Client:
+                            Log.GlobalInfo($"Connecting client {counter} from {remoteIpEndPoint.Address}:{remoteIpEndPoint.Port}");
+                            NetworkClient client = (NetworkClient)Activator.CreateInstance(ClientType);
+                            client.InitRemoteClient(counter, transport);
+                            OnClientConnected(client).Wait();
+                            _udpClients.Add(remoteIpEndPoint, client as UdpNetworkClient);
+                            break;
+                        case InitialConnectionDatagram.Mode.Channel:
+                            ChannelIdentity identity = new ChannelIdentity();
+                            identity.Deserialize(receive.Skip(datagram.GetLength()).ToArray());
+                            OnChannelConnected(transport, datagram, identity).Wait();
+                            break;
                     }
-                    CallbackTimer<NetworkClient> callback = new CallbackTimer<NetworkClient>((x) =>
-                    {
-                        if (x == null)
-                        {
-                            return;
-                        }
-                        if (x.CurrentConnectionState != ConnectionState.Connected)
-                        {
-                            x.Disconnect("Failed to handshake in time.");
-                        }
-                    }, client, Config.HandshakeTime);
-                    callback.Start();
-                    InvokeClientConnected(client);
-                    counter++;
                 }
                 else
                 {
