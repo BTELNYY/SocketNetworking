@@ -43,6 +43,12 @@ namespace SocketNetworking.Shared.Streams
             }
         }
 
+        public override void Close()
+        {
+            Transport.Close();
+            base.Close();
+        }
+
         public override void Flush()
         {
             Transport.FlushBuffer();

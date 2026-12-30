@@ -2866,12 +2866,21 @@ namespace SocketNetworking.Client
         /// </summary>
         public event Action<NetworkChannel> ChannelOpened;
 
-        internal ConcurrentBag<int> ExpectingChannels { get; } = new ConcurrentBag<int>();
+        /// <summary>
+        /// Called when a <see cref="NetworkChannel"/> is closed.
+        /// </summary>
+        public event Action<NetworkChannel> ChannelClosed;
+
+        private List<int> _expectingChannels = new List<int>();
+
+        private readonly object _expectingChannelLock = new object();
 
         /// <summary>
         /// Current list of opened and not opened <see cref="NetworkChannel"/>s.
         /// </summary>
-        public ConcurrentBag<NetworkChannel> Channels { get; } = new ConcurrentBag<NetworkChannel>();
+        public List<NetworkChannel> Channels { get; } = new List<NetworkChannel>();
+
+        private readonly object _channelLock = new object();
 
         private int _channelCounter = 0;
 
@@ -2903,46 +2912,107 @@ namespace SocketNetworking.Client
                         PassKey = passkey,
                     };
                     transport.Connect(ConnectedHostname, ConnectedPort);
-                    ChannelIdentity identity = new ChannelIdentity()
+                    lock (_channelLock)
                     {
-                        Id = _channelCounter++,
-                        Flags = ChannelFlags.All,
-                    };
-                    ByteWriter hello = datagram.Serialize();
-                    byte[] identityBytes = identity.Serialize().Data;
-                    hello.Write(identityBytes);
-                    transport.Send(hello.Data);
-                    NetworkChannel channel = new NetworkChannel(transport, identity)
-                    {
-                        Open = false
-                    };
-                    Channels.Add(channel);
+                        ChannelIdentity identity = new ChannelIdentity()
+                        {
+                            Id = _channelCounter++,
+                            Flags = ChannelFlags.All,
+                        };
+                        ByteWriter hello = datagram.Serialize();
+                        byte[] identityBytes = identity.Serialize().Data;
+                        hello.Write(identityBytes);
+                        transport.Send(hello.Data);
+                        var reply = transport.Receive();
+                        if (reply.Item2 != null)
+                        {
+                            Log.Error("Failed to open transport due to IO Error:\n" + reply.Item2.ToString());
+                            return;
+                        }
+                        else
+                        {
+                            ByteReader reader = new ByteReader(reply.Item1);
+                            ChannelIdentity returnedIdentity = reader.ReadPacketSerialized<ChannelIdentity>();
+                            Log.Info($"Channel {returnedIdentity.Id} opened.");
+                        }
+                        NetworkChannel channel = new NetworkChannel(transport, identity);
+                        Channels.Add(channel);
+                        channel.Open = true;
+                        ChannelOpened?.Invoke(channel);
+                    }
                 });
             }
         }
 
-        internal void ChannelOpening(NetworkTransport transport, ChannelIdentity identity)
+        public void CloseChannel(int id)
         {
-            NetworkChannel channel = new NetworkChannel(transport, identity);
-            Channels.Add(channel);
-            ChannelOpened?.Invoke(channel);
+            NetworkChannel channel = Channels.FirstOrDefault(x => x.Id == id);
+            if (channel == null)
+            {
+                Log.Error("Tried closing a channel that doesn't exist.");
+                return;
+            }
             _ = Task.Run(() =>
             {
-                NetworkInvokeOnClient((Action<NetworkHandle, int>)RpcServerFinished, new object[] { identity.Id });
+                Log.Info($"Try close channel {id}");
+                bool result = NetworkInvokeBlockingOnClient<bool>((Func<NetworkHandle, int, bool>)RpcChannelClose, 5000f, id);
+                if (!result)
+                {
+                    Log.Warning("Channel could not be closed by remote peer, closing forcibly.");
+                    channel.Close();
+                }
+                Log.Info($"Channel {id} closed.");
+                lock (_channelLock)
+                {
+                    Channels.Remove(channel);
+                }
+                ChannelClosed?.Invoke(channel);
             });
         }
 
-        [NetworkInvokable(Direction = NetworkDirection.Server)]
-        private void RpcServerFinished(NetworkHandle handle, int id)
+        [NetworkInvokable]
+        private bool RpcChannelClose(NetworkHandle handle, int id)
         {
-            NetworkChannel channel = Channels.FirstOrDefault(x => x.Id == id);
-            if (channel == default)
+            Log.Info($"Closing channel {id}");
+            lock (_channelLock)
             {
-                Log.Error($"Can't find channel with ID {id}");
-                return;
+                NetworkChannel channel = Channels.FirstOrDefault(x => x.Id == id);
+                if (channel == null)
+                {
+                    Log.Error($"Channel {id} doesn't exist.");
+                    return false;
+                }
+                channel.Close();
+                Channels.Remove(channel);
+                ChannelClosed?.Invoke(channel);
             }
-            Log.Info("Finished channel open.");
-            channel.Open = true;
+            Log.Info($"Channel {id} closed.");
+            return true;
+        }
+
+        internal void ChannelOpening(NetworkTransport transport, ChannelIdentity identity, int passkey)
+        {
+            lock (_expectingChannelLock)
+            {
+                if (!_expectingChannels.Contains(passkey))
+                {
+                    Log.Error($"Not expecting {passkey} as a passkey.");
+                    return;
+                }
+                else
+                {
+                    _expectingChannels.Remove(passkey);
+                }
+            }
+            Log.Info($"Opening channel. ID: {identity.Id}");
+            NetworkChannel channel = new NetworkChannel(transport, identity);
+            ByteWriter writer = new ByteWriter();
+            writer.WritePacketSerialized<ChannelIdentity>(identity);
+            transport.Send(writer.Data);
+            lock (_channelLock)
+            {
+                Channels.Add(channel);
+            }
             ChannelOpened?.Invoke(channel);
         }
 
@@ -2956,7 +3026,10 @@ namespace SocketNetworking.Client
         private bool RpcExpectConnectionWithPasskey(NetworkHandle handle, int passkey)
         {
             Log.Info("Client said a channel will be opened.");
-            ExpectingChannels.Add(passkey);
+            lock (_expectingChannelLock)
+            {
+                _expectingChannels.Add(passkey);
+            }
             return true;
         }
 

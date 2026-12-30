@@ -545,13 +545,7 @@ namespace SocketNetworking.Server
                 Log.Error($"Can't find a client by ID: {client}");
                 return;
             }
-            if (!client.ExpectingChannels.Contains(datagram.PassKey))
-            {
-                Log.Error($"Not expecting {datagram.PassKey} as a passkey.");
-                return;
-            }
-            Log.Info($"Opening channel. ID: {identity.Id}");
-            client.ChannelOpening(transport, identity);
+            client.ChannelOpening(transport, identity, datagram.PassKey);
         }
 
         /// <summary>

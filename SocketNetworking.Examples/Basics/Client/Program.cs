@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Threading.Tasks;
 using Basic.SharedData;
 using SocketNetworking;
 using SocketNetworking.Client;
@@ -44,13 +45,18 @@ namespace Basic.Client
         private static void Client_ChannelOpened(SocketNetworking.Shared.Streams.NetworkChannel obj)
         {
             Client.Log.Info($"Channel {obj.Id} opened.");
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(1000 * 3);
+                Client.CloseChannel(obj.Id);
+            });
         }
 
         private static void Client_ReadyStateChanged(bool old, bool @new)
         {
             if (@new)
             {
-                for (int i = 0; i < 3; i++)
+                for (int i = 0; i < 5; i++)
                 {
                     Client.OpenChannel();
                 }
