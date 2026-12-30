@@ -299,7 +299,7 @@ namespace SocketNetworking.Client
             {
                 return;
             }
-            (byte[], Exception, IPEndPoint) packet = UdpTransport.Receive();
+            (byte[], Exception, IPEndPoint) packet = UdpTransport.ReceivePacket();
             MirrorRead(packet.Item1);
             if (packet.Item2 != null)
             {
@@ -328,7 +328,7 @@ namespace SocketNetworking.Client
             {
                 return;
             }
-            (byte[], Exception, IPEndPoint) packet = await UdpTransport.ReceiveAsync();
+            (byte[], Exception, IPEndPoint) packet = await UdpTransport.ReceivePacketAsync();
             await MirrorReadAsync(packet.Item1);
             if (packet.Item2 != null)
             {

@@ -152,18 +152,36 @@ namespace SocketNetworking.Shared.Transports
         public abstract Task<Exception> SendAsync(byte[] data);
 
         /// <summary>
-        /// Receive Data, this is a blocking task. See <see cref="DataAvailable"/> to implement a non-blocking approach.
+        /// Receive a <see cref="Packet"/> (or anything that sends a size first), this is a blocking task. See <see cref="DataAvailable"/> to implement a non-blocking approach.
         /// </summary>
         /// <param name="offset"></param>
         /// <param name="size"></param>
         /// <returns></returns>
-        public abstract (byte[], Exception, IPEndPoint) Receive();
+        public abstract (byte[], Exception, IPEndPoint) ReceivePacket();
 
         /// <summary>
-        /// Does the same as <see cref="Receive"/>, but is async.
+        /// Does the same as <see cref="ReceivePacket"/>, but is async.
         /// </summary>
         /// <returns></returns>
-        public abstract Task<(byte[], Exception, IPEndPoint)> ReceiveAsync();
+        public abstract Task<(byte[], Exception, IPEndPoint)> ReceivePacketAsync();
+
+        /// <summary>
+        /// Tries to read <paramref name="count"/> bytes from the network.
+        /// </summary>
+        /// <param name="buff"></param>
+        /// <param name="offset"></param>
+        /// <param name="count"></param>
+        /// <returns></returns>
+        public abstract int ReceiveRaw(byte[] buff, int offset, int count);
+
+        /// <summary>
+        /// Does the same as <see cref="ReceiveRaw(byte[], int, int)"/>
+        /// </summary>
+        /// <param name="buff"></param>
+        /// <param name="offset"></param>
+        /// <param name="count"></param>
+        /// <returns></returns>
+        public abstract Task<int> ReceiveRawAsync(byte[] buff, int offset, int count);
 
         /// <summary>
         /// Closes the transport.

@@ -1,9 +1,8 @@
 ﻿using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Linq;
 using System.Net;
 using System.Net.Sockets;
+using System.Threading.Channels;
 using System.Threading.Tasks;
 
 namespace SocketNetworking.Shared.Transports
@@ -92,10 +91,10 @@ namespace SocketNetworking.Shared.Transports
 
         public virtual void ServerReceive(byte[] data, IPEndPoint endPoint)
         {
-            _receivedBytes.Enqueue((data, endPoint));
+            _receivedBytes.Writer.TryWrite((data, endPoint));
         }
 
-        ConcurrentQueue<ValueTuple<byte[], IPEndPoint>> _receivedBytes = new ConcurrentQueue<ValueTuple<byte[], IPEndPoint>>();
+        Channel<ValueTuple<byte[], IPEndPoint>> _receivedBytes = Channel.CreateUnbounded<ValueTuple<byte[], IPEndPoint>>();
 
         public override bool DataAvailable
         {
@@ -103,7 +102,7 @@ namespace SocketNetworking.Shared.Transports
             {
                 if (IsServerMode)
                 {
-                    return _receivedBytes.Count > 0;
+                    return _receivedBytes.Reader.Count > 0;
                 }
                 else
                 {
@@ -118,7 +117,8 @@ namespace SocketNetworking.Shared.Transports
             {
                 if (IsServerMode)
                 {
-                    return _receivedBytes.ElementAt(0).Item1.Length;
+                    _receivedBytes.Reader.TryPeek(out (byte[], IPEndPoint) item);
+                    return item.Item1.Length;
                 }
                 else
                 {
@@ -210,15 +210,15 @@ namespace SocketNetworking.Shared.Transports
             }
         }
 
-        public override (byte[], Exception, IPEndPoint) Receive()
+        public override (byte[], Exception, IPEndPoint) ReceivePacket()
         {
             if (IsServerMode)
             {
-                while (_receivedBytes.IsEmpty)
+                while (_receivedBytes.Reader.Count == 0)
                 {
                     //do nothing.
                 }
-                _receivedBytes.TryDequeue(out (byte[], IPEndPoint) result);
+                _receivedBytes.Reader.TryPeek(out (byte[], IPEndPoint) result);
                 //Log.GlobalDebug(result.Item1.Length.ToString() + " ServerMode");
                 ReceivedBytes += (ulong)result.Item1.Length;
                 return (result.Item1, null, _emulatedPeer);
@@ -372,15 +372,15 @@ namespace SocketNetworking.Shared.Transports
             }
         }
 
-        public async override Task<(byte[], Exception, IPEndPoint)> ReceiveAsync()
+        public async override Task<(byte[], Exception, IPEndPoint)> ReceivePacketAsync()
         {
             if (IsServerMode)
             {
-                while (_receivedBytes.IsEmpty)
+                while (_receivedBytes.Reader.Count == 0)
                 {
                     //do nothing.
                 }
-                _receivedBytes.TryDequeue(out (byte[], IPEndPoint) result);
+                (byte[], IPEndPoint) result = await _receivedBytes.Reader.ReadAsync();
                 //Log.GlobalDebug(result.Item1.Length.ToString() + " ServerMode");
                 ReceivedBytes += (ulong)result.Item1.Length;
                 return (result.Item1, null, _emulatedPeer);
@@ -430,6 +430,48 @@ namespace SocketNetworking.Shared.Transports
         public override async Task CloseAsync()
         {
             await Task.Run(Close);
+        }
+
+        public override int ReceiveRaw(byte[] buff, int index, int count)
+        {
+            if (IsServerMode)
+            {
+                int read = 0;
+                while (read < count)
+                {
+                    bool success = _receivedBytes.Reader.TryRead(out (byte[], IPEndPoint) result);
+                    if (!success)
+                    {
+                        continue;
+                    }
+                    Array.Copy(result.Item1, 0, buff, read, result.Item1.Length);
+                    read += result.Item1.Length;
+                }
+                return Math.Min(count, read);
+            }
+            else
+            {
+                return Socket.Receive(buff, index, count, SocketFlags.None);
+            }
+        }
+
+        public async override Task<int> ReceiveRawAsync(byte[] buff, int index, int count)
+        {
+            if (IsServerMode)
+            {
+                int read = 0;
+                while (read < count)
+                {
+                    (byte[], IPEndPoint) result = await _receivedBytes.Reader.ReadAsync();
+                    Array.Copy(result.Item1, 0, buff, read, result.Item1.Length);
+                    read += result.Item1.Length;
+                }
+                return Math.Min(count, read);
+            }
+            else
+            {
+                return await Socket.ReceiveAsync(new ArraySegment<byte>(buff, index, count), SocketFlags.None);
+            }
         }
     }
 }

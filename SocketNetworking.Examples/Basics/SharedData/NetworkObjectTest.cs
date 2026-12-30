@@ -1,6 +1,5 @@
 ﻿using SocketNetworking;
 using SocketNetworking.Client;
-using SocketNetworking.Shared;
 using SocketNetworking.Shared.Messages;
 using SocketNetworking.Shared.NetworkObjects;
 using SocketNetworking.Shared.SyncVars;

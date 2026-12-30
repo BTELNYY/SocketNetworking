@@ -187,7 +187,7 @@ namespace SocketNetworking.Shared.Transports
             }
         }
 
-        public override (byte[], Exception, IPEndPoint) Receive()
+        public override (byte[], Exception, IPEndPoint) ReceivePacket()
         {
             try
             {
@@ -325,9 +325,9 @@ namespace SocketNetworking.Shared.Transports
             }
         }
 
-        public async override Task<(byte[], Exception, IPEndPoint)> ReceiveAsync()
+        public async override Task<(byte[], Exception, IPEndPoint)> ReceivePacketAsync()
         {
-            return await Task.Run(Receive);
+            return await Task.Run(ReceivePacket);
         }
 
         public override async Task<Exception> ConnectAsync(string hostname, int port)
@@ -350,6 +350,16 @@ namespace SocketNetworking.Shared.Transports
         public override async Task CloseAsync()
         {
             await Task.Run(Close);
+        }
+
+        public override int ReceiveRaw(byte[] buff, int index, int count)
+        {
+            return Stream.Read(buff, index, count);
+        }
+
+        public async override Task<int> ReceiveRawAsync(byte[] buff, int index, int count)
+        {
+            return await Stream.ReadAsync(buff, index, count);
         }
     }
 }

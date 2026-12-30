@@ -116,7 +116,7 @@ namespace SocketNetworking.Client
             {
                 return;
             }
-            (byte[], Exception, IPEndPoint) packet = Transport.Receive();
+            (byte[], Exception, IPEndPoint) packet = Transport.ReceivePacket();
             MirrorRead(packet.Item1);
             if (packet.Item1 == null)
             {
@@ -137,7 +137,7 @@ namespace SocketNetworking.Client
             {
                 return;
             }
-            (byte[], Exception, IPEndPoint) packet = await Transport.ReceiveAsync();
+            (byte[], Exception, IPEndPoint) packet = await Transport.ReceivePacketAsync();
             await MirrorReadAsync(packet.Item1);
             if (packet.Item1 == null)
             {

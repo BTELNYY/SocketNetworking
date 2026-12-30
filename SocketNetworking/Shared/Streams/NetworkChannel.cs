@@ -60,9 +60,13 @@ namespace SocketNetworking.Shared.Streams
             {
                 throw new NotSupportedException();
             }
-            var result = Transport.Receive();
-            Array.Copy(result.Item1, 0, buffer, offset, count);
-            return Math.Min(count, result.Item1.Length);
+            int read = 0;
+            while (read < count)
+            {
+                int readNow = Transport.ReceiveRaw(buffer, offset, count);
+                read += readNow;
+            }
+            return Math.Min(count, read);
         }
 
         public override long Seek(long offset, SeekOrigin origin)

@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -1840,7 +1839,7 @@ namespace SocketNetworking.Client
             {
                 return;
             }
-            (byte[], Exception, IPEndPoint) packet = Transport.Receive();
+            (byte[], Exception, IPEndPoint) packet = Transport.ReceivePacket();
             //bytesReceived += (ulong)packet.Item1.Length;
             if (packet.Item1 == null)
             {
@@ -1867,7 +1866,7 @@ namespace SocketNetworking.Client
             //{
             //return;
             //}
-            (byte[], Exception, IPEndPoint) packet = await Transport.ReceiveAsync();
+            (byte[], Exception, IPEndPoint) packet = await Transport.ReceivePacketAsync();
             //bytesReceived += (ulong)packet.Item1.Length;
             if (packet.Item1 == null)
             {
@@ -2923,7 +2922,7 @@ namespace SocketNetworking.Client
                         byte[] identityBytes = identity.Serialize().Data;
                         hello.Write(identityBytes);
                         transport.Send(hello.Data);
-                        var reply = transport.Receive();
+                        (byte[], Exception, IPEndPoint) reply = transport.ReceivePacket();
                         if (reply.Item2 != null)
                         {
                             Log.Error("Failed to open transport due to IO Error:\n" + reply.Item2.ToString());

@@ -128,12 +128,12 @@ namespace SocketNetworking.Shared.Transports
             return null;
         }
 
-        public override (byte[], Exception, IPEndPoint) Receive()
+        public override (byte[], Exception, IPEndPoint) ReceivePacket()
         {
-            return ReceiveAsync().Result;
+            return ReceivePacketAsync().Result;
         }
 
-        public override async Task<(byte[], Exception, IPEndPoint)> ReceiveAsync()
+        public override async Task<(byte[], Exception, IPEndPoint)> ReceivePacketAsync()
         {
             try
             {
@@ -185,6 +185,16 @@ namespace SocketNetworking.Shared.Transports
             {
                 return ex;
             }
+        }
+
+        public override int ReceiveRaw(byte[] buff, int offset, int count)
+        {
+            return Stream.Read(buff, offset, count);
+        }
+
+        public override async Task<int> ReceiveRawAsync(byte[] buff, int offset, int count)
+        {
+            return await Stream.ReadAsync(buff, offset, count);
         }
     }
 }

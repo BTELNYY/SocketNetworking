@@ -11,7 +11,6 @@ using SocketNetworking.Shared.Events;
 using SocketNetworking.Shared.Messages;
 using SocketNetworking.Shared.NetworkObjects;
 using SocketNetworking.Shared.PacketSystem;
-using SocketNetworking.Shared.Serialization;
 using SocketNetworking.Shared.Streams;
 using SocketNetworking.Shared.Transports;
 
