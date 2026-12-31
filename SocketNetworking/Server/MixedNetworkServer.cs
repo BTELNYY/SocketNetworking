@@ -162,8 +162,10 @@ namespace SocketNetworking.Server
         {
             Log.Info("UDP Server starting...");
             Log.Info($"Listening on {Config.BindIP}:{Config.Port} (UDP)");
-            IPEndPoint listener = new IPEndPoint(IPAddress.Any, Config.Port);
-            UdpClient udpClient = new UdpClient(listener);
+            IPEndPoint listener = new IPEndPoint(IPAddress.Parse(Config.BindIP), Config.Port);
+            UdpClient udpClient = new UdpClient();
+            udpClient.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+            udpClient.Client.Bind(listener);
             _serverState = ServerState.Ready;
             while (true)
             {
@@ -183,11 +185,8 @@ namespace SocketNetworking.Server
                         IPEndPoint remoteIpEndPoint = listener;
                         if (!_udpClients.TryGetValue(remoteIpEndPoint, out MixedNetworkClient d_client))
                         {
-                            UdpTransport udpTransport = new UdpTransport()
-                            {
-                                UdpClient = udpClient
-                            };
-                            udpTransport.SetupForServerUse(remoteIpEndPoint, MyEndPoint);
+                            UdpTransport udpTransport = new UdpTransport();
+                            udpTransport.SetupForServerUse(remoteIpEndPoint, new IPEndPoint(IPAddress.Parse(Config.BindIP), Config.Port));
                             InitialConnectionDatagram conDatagram = new InitialConnectionDatagram();
                             UDPConnectionDatagram udpDatagram = new UDPConnectionDatagram();
                             if (recieve.Length == udpDatagram.GetLength())
@@ -226,8 +225,7 @@ namespace SocketNetworking.Server
                         }
                         else
                         {
-                            d_client.UDPFailures = 0;
-                            await d_client.UdpTransport.ServerReceiveAsync(recieve, remoteIpEndPoint);
+                            Log.Error($"Receiving traffic from {remoteIpEndPoint} which should be handled by the UDP Transport of that client.");
                         }
                     }
                     catch (Exception ex)

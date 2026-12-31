@@ -2913,11 +2913,11 @@ namespace SocketNetworking.Client
         /// <summary>
         /// Starts the process of openeing a <see cref="NetworkChannel"/>.
         /// </summary>
-        public void OpenChannel()
+        public void OpenChannel(ChannelFlags flags = ChannelFlags.All)
         {
             if (CurrentClientLocation == ClientLocation.Remote)
             {
-                NetworkInvokeOnClient((Action<NetworkHandle>)RpcServerRequestChannel, new object[] { });
+                NetworkInvokeOnClient((Action<NetworkHandle>)RpcServerRequestChannel, flags);
                 Task.Run(async () =>
                 {
                     int counter = 0;
@@ -2961,7 +2961,7 @@ namespace SocketNetworking.Client
                         ChannelIdentity identity = new ChannelIdentity()
                         {
                             Id = _channelCounter++,
-                            Flags = ChannelFlags.All,
+                            Flags = flags,
                         };
                         ByteWriter hello = datagram.Serialize();
                         byte[] identityBytes = identity.Serialize().Data;
@@ -2996,7 +2996,7 @@ namespace SocketNetworking.Client
         /// <returns>
         /// <see langword="null"/> if the channel failed to open or a <see cref="NetworkChannel"/> if opening suceeded.
         /// </returns>
-        public Task<NetworkChannel> OpenChannelAsync(CancellationToken token = default)
+        public Task<NetworkChannel> OpenChannelAsync(ChannelFlags flags = ChannelFlags.All, CancellationToken token = default)
         {
             TaskCompletionSource<NetworkChannel> tcs = new TaskCompletionSource<NetworkChannel>(TaskCreationOptions.None);
             CancellationTokenRegistration registration = default;
@@ -3017,7 +3017,7 @@ namespace SocketNetworking.Client
             {
                 tcs.SetResult(chnnl);
             };
-            OpenChannel();
+            OpenChannel(flags);
             return tcs.Task;
         }
 
@@ -3126,9 +3126,12 @@ namespace SocketNetworking.Client
         }
 
         [NetworkInvokable(Direction = NetworkDirection.Server)]
-        private void RpcServerRequestChannel(NetworkHandle handle)
+        private void RpcServerRequestChannel(NetworkHandle handle, ChannelFlags flags)
         {
-            _ = Task.Run(OpenChannel);
+            _ = Task.Run(() =>
+            {
+                OpenChannel(flags);
+            });
         }
 
         [NetworkInvokable(Direction = NetworkDirection.Client)]

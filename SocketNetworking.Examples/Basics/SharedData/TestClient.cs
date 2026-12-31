@@ -3,7 +3,6 @@ using SocketNetworking;
 using SocketNetworking.Client;
 using SocketNetworking.Shared;
 using SocketNetworking.Shared.Attributes;
-using SocketNetworking.Shared.PacketSystem;
 using SocketNetworking.Shared.Streams;
 
 namespace Basic.SharedData

@@ -30,8 +30,10 @@ namespace SocketNetworking.Server
             Log.GlobalInfo("Server starting...");
             Log.GlobalInfo($"Listening on {Config.BindIP}:{Config.Port}");
             int counter = 0;
-            IPEndPoint listener = new IPEndPoint(IPAddress.Any, Config.Port);
-            UdpClient udpClient = new UdpClient(listener);
+            IPEndPoint listener = new IPEndPoint(IPAddress.Parse(Config.BindIP), Config.Port);
+            UdpClient udpClient = new UdpClient();
+            udpClient.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+            udpClient.Client.Bind(listener);
             _serverState = ServerState.Ready;
             InvokeServerReady();
             Task.Run(async () =>
@@ -58,11 +60,8 @@ namespace SocketNetworking.Server
                         {
                             InitialConnectionDatagram datagram = new InitialConnectionDatagram();
                             ByteReader reader = datagram.Deserialize(receive);
-                            UdpTransport transport = new UdpTransport
-                            {
-                                UdpClient = udpClient
-                            };
-                            transport.SetupForServerUse(remoteIpEndPoint, MyEndPoint);
+                            UdpTransport transport = new UdpTransport();
+                            transport.SetupForServerUse(remoteIpEndPoint, new IPEndPoint(IPAddress.Parse(Config.BindIP), Config.Port));
                             switch (datagram.ConnectionMode)
                             {
                                 case InitialConnectionDatagram.Mode.Client:
@@ -86,8 +85,7 @@ namespace SocketNetworking.Server
                     }
                     else
                     {
-                        UdpTransport transport = client.UdpTransport;
-                        await transport.ServerReceiveAsync(receive, remoteIpEndPoint);
+                        Log.Error($"Receiving traffic from {remoteIpEndPoint} which should be handled by the UDP Transport of that client.");
                     }
                 }
             }).Wait();

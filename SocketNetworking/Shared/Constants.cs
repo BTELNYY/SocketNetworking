@@ -53,6 +53,7 @@ namespace SocketNetworking.Shared
         ObjectManage,
         KeepAlive,
         SSLUpgrade,
+        [Obsolete("Use NetworkChannel API instead.")]
         Stream,
         ClientToClient,
         Authentication,
@@ -69,43 +70,43 @@ namespace SocketNetworking.Shared
         /// <summary>
         /// No flags are set.
         /// </summary>
-        None = 0,
+        None = 0b0000_0000_0000_0000,
         /// <summary>
         /// Uses GZIP Compression.
         /// </summary>
-        Compressed = 1,
+        Compressed = 0b0000_0000_0000_0001,
         /// <summary>
         /// Uses the RSA Algorithm at send to encrypt data. RSA has a limit to the size of the data it can encrypt. Not Compatible with <see cref="PacketFlags.SymmetricalEncrypted"/>
         /// </summary>
-        AsymmetricalEncrypted = 2,
+        AsymmetricalEncrypted = 0b0000_0000_0000_0010,
         /// <summary>
         /// Uses Symmetrical Encryption to send data, note that this can only be used once the full encryptoin handshake has been completed. Not Compatible with <see cref="PacketFlags.AsymmetricalEncrypted"/>
         /// </summary>
-        SymmetricalEncrypted = 4,
+        SymmetricalEncrypted = 0b0000_0000_0000_0100,
         /// <summary>
         /// Used to specify this packet is to be treated with priority, being sent first. This can cause out of order situations, so its best to use this only for systems which are not affected by this. Does nothing if you are not using <see cref="MixedNetworkClient"/>. If you want to try keeping this packets in order, flip <see cref="PacketFlags.KeepInOrder"/> to true.
         /// </summary>
-        Priority = 8,
+        Priority = 0b0000_0000_0000_1000,
         /// <summary>
         /// Tells the library to not Encrypt this packet at all, if combined with <see cref="PacketFlags.AsymmetricalEncrypted"/> or <see cref="PacketFlags.SymmetricalEncrypted"/>, the encryption flags are ignored.
         /// </summary>
-        DoNotEncrypt = 16,
+        DoNotEncrypt = 0b0000_0000_0001_0000,
         /// <summary>
         /// Prevents this packet from being encrypted using <see cref="PacketFlags.AsymmetricalEncrypted"/>.
         /// </summary>
-        NoRSA = 32,
+        NoRSA = 0b0000_0000_0010_0000,
         /// <summary>
         /// Prevents this packet from being encrypted using <see cref="PacketFlags.SymmetricalEncrypted"/>.
         /// </summary>
-        NoAES = 64,
+        NoAES = 0b0000_0000_0100_0000,
         /// <summary>
         /// Prevents this packet from being sent out of order. Does nothing if you do not have <see cref="PacketFlags.Priority"/> set to true or are not using <see cref="MixedNetworkClient"/>. This is done by checking the <see cref="PacketSystem.Packet.SendTime"/> of this packet compared to the last recieved packet. The last recieved packet is defined as the last packet of the same <see cref="PacketSystem.Packet.Type"/>, <see cref="PacketSystem.Packet.Flags"/> and <see cref="PacketSystem.TargetedPacket.NetworkIDTarget"/> (if applicable, otherwise uses size). Note that the old packet must also have this flag set in order to count, packets without this flag are simply not checked.
         /// </summary>
-        KeepInOrder = 128,
+        KeepInOrder = 0b0000_0000_1000_0000,
         /// <summary>
         /// Determines if the current packet is <see cref="PacketSystem.TargetedPacket"/>/
         /// </summary>
-        IsTargeted = 256,
+        IsTargeted = 0b0000_0001_0000_0000,
     }
 
     /// <summary>

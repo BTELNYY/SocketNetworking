@@ -135,7 +135,6 @@ namespace SocketNetworking.Shared.Streams
         None = 0,
         Read = 0b0000001,
         Write = 0b0000010,
-        Reliable = 0b0000100,
         All = 0b11111111,
     }
 }

@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Net;
 using System.Net.Sockets;
-using System.Threading.Channels;
 using System.Threading.Tasks;
 
 namespace SocketNetworking.Shared.Transports
@@ -13,10 +12,6 @@ namespace SocketNetworking.Shared.Transports
         {
             get
             {
-                if (IsServerMode)
-                {
-                    return _emulatedPeer;
-                }
                 if (_hasConnected)
                 {
                     return UdpClient.Client.RemoteEndPoint as IPEndPoint;
@@ -33,22 +28,10 @@ namespace SocketNetworking.Shared.Transports
 
         public override int PeerPort => Peer.Port;
 
-        public bool OverrideConnectedState { get; set; } = false;
-
-        public bool OverrideConnectedStateValue { get; set; } = true;
-
         public override bool IsConnected
         {
             get
             {
-                if (IsServerMode)
-                {
-                    return _serverIsConnected;
-                }
-                if (OverrideConnectedState)
-                {
-                    return OverrideConnectedStateValue;
-                }
                 if (_hasConnected)
                 {
                     if (UdpClient == null)
@@ -79,40 +62,20 @@ namespace SocketNetworking.Shared.Transports
             }
         }
 
-        private bool _serverIsConnected = false;
-
         public virtual void SetupForServerUse(IPEndPoint peer, IPEndPoint me)
         {
-            _isServerMode = true;
-            _serverIsConnected = true;
-            _emulatedPeer = peer;
-            _emulatedMe = me;
+            _hasConnected = true;
+            UdpClient = new UdpClient();
+            UdpClient.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+            UdpClient.Client.Bind(me);
+            UdpClient.Connect(peer);
         }
-
-        public virtual void ServerReceive(byte[] data, IPEndPoint endPoint)
-        {
-            _receivedBytes.Writer.TryWrite((data, endPoint));
-        }
-
-        public virtual async Task ServerReceiveAsync(byte[] data, IPEndPoint endPoint)
-        {
-            await _receivedBytes.Writer.WriteAsync((data, endPoint));
-        }
-
-        Channel<ValueTuple<byte[], IPEndPoint>> _receivedBytes = Channel.CreateUnbounded<ValueTuple<byte[], IPEndPoint>>();
 
         public override bool DataAvailable
         {
             get
             {
-                if (IsServerMode)
-                {
-                    return _receivedBytes.Reader.Count > 0;
-                }
-                else
-                {
-                    return UdpClient.Available > 0;
-                }
+                return UdpClient.Available > 0;
             }
         }
 
@@ -120,15 +83,7 @@ namespace SocketNetworking.Shared.Transports
         {
             get
             {
-                if (IsServerMode)
-                {
-                    _receivedBytes.Reader.TryPeek(out (byte[], IPEndPoint) item);
-                    return item.Item1.Length;
-                }
-                else
-                {
-                    return UdpClient.Available;
-                }
+                return UdpClient.Available;
             }
         }
 
@@ -189,13 +144,6 @@ namespace SocketNetworking.Shared.Transports
 
         public override void Close()
         {
-            if (_isServerMode)
-            {
-                UdpClient = null;
-                _serverIsConnected = false;
-                _receivedBytes = null;
-                return;
-            }
             UdpClient?.Close();
             UdpClient?.Dispose();
             UdpClient = null;
@@ -218,43 +166,29 @@ namespace SocketNetworking.Shared.Transports
 
         public override (byte[], Exception, IPEndPoint) ReceivePacket()
         {
-            if (IsServerMode)
+            try
             {
-                while (_receivedBytes.Reader.Count == 0)
+                byte[] read = new byte[] { };
+                IPEndPoint peer;
+                if (AllowBroadcast)
                 {
-                    //do nothing.
+                    peer = BroadcastEndpoint;
+                    //Log.GlobalDebug("Waiting for BroadcastEndpoint");
+                    read = UdpClient.Receive(ref peer);
                 }
-                _receivedBytes.Reader.TryPeek(out (byte[], IPEndPoint) result);
-                //Log.GlobalDebug(result.Item1.Length.ToString() + " ServerMode");
-                ReceivedBytes += (ulong)result.Item1.Length;
-                return (result.Item1, null, _emulatedPeer);
+                else
+                {
+                    peer = Peer;
+                    //Log.GlobalDebug($"Waiting for RemoteEndPoint. EndPoint: ${peer.Address}:{peer.Port}");
+                    read = UdpClient.Receive(ref peer);
+                }
+                //Log.GlobalDebug(read.Length.ToString() + " ClientMode");
+                ReceivedBytes += (ulong)read.Length;
+                return (read, null, peer);
             }
-            else
+            catch (Exception ex)
             {
-                try
-                {
-                    byte[] read = new byte[] { };
-                    IPEndPoint peer;
-                    if (AllowBroadcast)
-                    {
-                        peer = BroadcastEndpoint;
-                        //Log.GlobalDebug("Waiting for BroadcastEndpoint");
-                        read = UdpClient.Receive(ref peer);
-                    }
-                    else
-                    {
-                        peer = Peer;
-                        //Log.GlobalDebug($"Waiting for RemoteEndPoint. EndPoint: ${peer.Address}:{peer.Port}");
-                        read = UdpClient.Receive(ref peer);
-                    }
-                    //Log.GlobalDebug(read.Length.ToString() + " ClientMode");
-                    ReceivedBytes += (ulong)read.Length;
-                    return (read, null, peer);
-                }
-                catch (Exception ex)
-                {
-                    return (null, ex, null);
-                }
+                return (null, ex, null);
             }
         }
 
@@ -284,19 +218,16 @@ namespace SocketNetworking.Shared.Transports
                 }
                 if (_hasConnected)
                 {
-                    Log.GlobalWarning("Tried to send data to random host while connected!");
-                    Send(data);
-                    return null;
+                    if (destination == Peer)
+                    {
+                        return Send(data);
+                    }
+                    else
+                    {
+                        throw new InvalidOperationException("Can't send data to arbitrary host while connected.");
+                    }
                 }
-                int sent;
-                if (IsServerMode)
-                {
-                    sent = UdpClient.Send(data, data.Length, _emulatedPeer);
-                }
-                else
-                {
-                    sent = UdpClient.Send(data, data.Length, _peer);
-                }
+                int sent = UdpClient.Send(data, data.Length, destination);
                 SentBytes += (ulong)sent;
                 //Log.GlobalDebug("Bytes Sent: " + sent);
                 return null;
@@ -341,19 +272,16 @@ namespace SocketNetworking.Shared.Transports
             {
                 if (_hasConnected)
                 {
-                    Log.GlobalWarning("Tried to send data to random host while connected!");
-                    Send(data);
-                    return null;
+                    if (destination == Peer)
+                    {
+                        return Send(data);
+                    }
+                    else
+                    {
+                        throw new InvalidOperationException("Can't send data to arbitrary host while connected.");
+                    }
                 }
-                int sent;
-                if (IsServerMode)
-                {
-                    sent = await UdpClient.SendAsync(data, data.Length, _emulatedPeer);
-                }
-                else
-                {
-                    sent = await UdpClient.SendAsync(data, data.Length, _peer);
-                }
+                int sent = await UdpClient.SendAsync(data, data.Length, destination);
                 SentBytes += (ulong)sent;
                 //Log.GlobalDebug("Bytes Sent: " + sent);
                 return null;
@@ -380,48 +308,34 @@ namespace SocketNetworking.Shared.Transports
 
         public async override Task<(byte[], Exception, IPEndPoint)> ReceivePacketAsync()
         {
-            if (IsServerMode)
+            try
             {
-                while (_receivedBytes.Reader.Count == 0)
+                byte[] read = new byte[] { };
+                IPEndPoint peer;
+                UdpReceiveResult result;
+                if (AllowBroadcast)
                 {
-                    //do nothing.
+                    peer = BroadcastEndpoint;
+                    //Log.GlobalDebug("Waiting for BroadcastEndpoint");
+                    result = await UdpClient.ReceiveAsync();
+                    read = result.Buffer;
+                    peer = result.RemoteEndPoint;
                 }
-                (byte[], IPEndPoint) result = await _receivedBytes.Reader.ReadAsync();
-                //Log.GlobalDebug(result.Item1.Length.ToString() + " ServerMode");
-                ReceivedBytes += (ulong)result.Item1.Length;
-                return (result.Item1, null, _emulatedPeer);
+                else
+                {
+                    peer = Peer;
+                    //Log.GlobalDebug($"Waiting for RemoteEndPoint. EndPoint: ${peer.Address}:{peer.Port}");
+                    result = await UdpClient.ReceiveAsync();
+                    read = result.Buffer;
+                    peer = result.RemoteEndPoint;
+                }
+                ReceivedBytes += (ulong)read.Length;
+                //Log.GlobalDebug(read.Length.ToString() + " ClientMode");
+                return (read, null, peer);
             }
-            else
+            catch (Exception ex)
             {
-                try
-                {
-                    byte[] read = new byte[] { };
-                    IPEndPoint peer;
-                    UdpReceiveResult result;
-                    if (AllowBroadcast)
-                    {
-                        peer = BroadcastEndpoint;
-                        //Log.GlobalDebug("Waiting for BroadcastEndpoint");
-                        result = await UdpClient.ReceiveAsync();
-                        read = result.Buffer;
-                        peer = result.RemoteEndPoint;
-                    }
-                    else
-                    {
-                        peer = Peer;
-                        //Log.GlobalDebug($"Waiting for RemoteEndPoint. EndPoint: ${peer.Address}:{peer.Port}");
-                        result = await UdpClient.ReceiveAsync();
-                        read = result.Buffer;
-                        peer = result.RemoteEndPoint;
-                    }
-                    ReceivedBytes += (ulong)read.Length;
-                    //Log.GlobalDebug(read.Length.ToString() + " ClientMode");
-                    return (read, null, peer);
-                }
-                catch (Exception ex)
-                {
-                    return (null, ex, null);
-                }
+                return (null, ex, null);
             }
         }
 
@@ -440,44 +354,12 @@ namespace SocketNetworking.Shared.Transports
 
         public override int ReceiveRaw(byte[] buff, int index, int count)
         {
-            if (IsServerMode)
-            {
-                int read = 0;
-                while (read < count)
-                {
-                    bool success = _receivedBytes.Reader.TryRead(out (byte[], IPEndPoint) result);
-                    if (!success)
-                    {
-                        continue;
-                    }
-                    Array.Copy(result.Item1, 0, buff, read, result.Item1.Length);
-                    read += result.Item1.Length;
-                }
-                return Math.Min(count, read);
-            }
-            else
-            {
-                return Socket.Receive(buff, index, count, SocketFlags.None);
-            }
+            return Socket.Receive(buff, index, count, SocketFlags.None);
         }
 
         public async override Task<int> ReceiveRawAsync(byte[] buff, int index, int count)
         {
-            if (IsServerMode)
-            {
-                int read = 0;
-                while (read < count)
-                {
-                    (byte[], IPEndPoint) result = await _receivedBytes.Reader.ReadAsync();
-                    Array.Copy(result.Item1, 0, buff, read, result.Item1.Length);
-                    read += result.Item1.Length;
-                }
-                return Math.Min(count, read);
-            }
-            else
-            {
-                return await Socket.ReceiveAsync(new ArraySegment<byte>(buff, index, count), SocketFlags.None);
-            }
+            return await Socket.ReceiveAsync(new ArraySegment<byte>(buff, index, count), SocketFlags.None);
         }
     }
 }
