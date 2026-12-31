@@ -3,6 +3,7 @@ using SocketNetworking;
 using SocketNetworking.Client;
 using SocketNetworking.Shared;
 using SocketNetworking.Shared.Attributes;
+using SocketNetworking.Shared.PacketSystem;
 using SocketNetworking.Shared.Streams;
 
 namespace Basic.SharedData
@@ -13,14 +14,18 @@ namespace Basic.SharedData
         private TestResult SomeNetworkMethod(NetworkHandle handle, float someFloat, int someInt, ValueTuple<int, int> values)
         {
             Log.Debug($"{someFloat}, {someInt}, {values.Item1 + values.Item2}");
+            Log.Info($"Delay: {DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - handle.InvocationPacket.SendTime}");
             return TestResult.Result2;
         }
 
         public void NetworkInvokeSomeMethod(float someFloat, int someInt)
         {
             Log.Debug($"{someFloat}, {someInt}");
+            long ping = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             TestResult result = NetworkInvokeBlocking<TestResult>((Func<NetworkHandle, float, int, ValueTuple<int, int>, TestResult>)SomeNetworkMethod, maxTimeMs: 5000f, someFloat, someInt, new ValueTuple<int, int>(1, 3));
+            long pong = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             Log.Debug(result.ToString());
+            Log.Debug($"Invoke Roundtrip time (MS): {pong - ping}");
         }
 
         [PacketListener(typeof(ExampleCustomPacket), NetworkDirection.Any)]
@@ -29,6 +34,7 @@ namespace Basic.SharedData
             Log.Info($"Got a packet! Data: {packet.Data}, Flags: {packet.Flags.GetActiveFlagsString()}, Encrypted?: {handle.WasEncrypted}");
             Log.Info($"Packet currently: {packet.Data}");
             Log.Info($"Packet struct: {packet.Struct.ToString()}");
+            Log.Info($"Delay: {DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - packet.SendTime}");
         }
 
         public override void Init()

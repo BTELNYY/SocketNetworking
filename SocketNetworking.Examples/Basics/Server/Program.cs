@@ -57,7 +57,6 @@ namespace Basic.Server
             //stopwatch.Start();
             while (true)
             {
-                break;
                 Thread.Sleep(1000);
                 foreach (NetworkClient c in NetworkServer.ConnectedClients)
                 {
