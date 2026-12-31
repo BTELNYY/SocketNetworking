@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
+using System.Threading.Tasks;
 using SocketNetworking.Client;
 using SocketNetworking.Shared.Serialization;
 using SocketNetworking.Shared.Streams;
@@ -22,6 +23,8 @@ namespace SocketNetworking.Server
             }
         }
 
+        private readonly object _counterLock = new object();
+
         protected override void ServerStartThread()
         {
             Log.GlobalInfo("Server starting...");
@@ -31,54 +34,63 @@ namespace SocketNetworking.Server
             UdpClient udpClient = new UdpClient(listener);
             _serverState = ServerState.Ready;
             InvokeServerReady();
-            while (true)
+            Task.Run(async () =>
             {
-                if (_isShuttingDown)
+                while (true)
                 {
-                    break;
-                }
-                if (!ShouldAcceptConnections)
-                {
-                    continue;
-                }
-                if (Clients.Count >= Config.MaximumClients)
-                {
-                    continue;
-                }
-                byte[] receive = udpClient.Receive(ref listener);
-                IPEndPoint remoteIpEndPoint = listener;
-                if (!_udpClients.ContainsKey(remoteIpEndPoint))
-                {
-                    InitialConnectionDatagram datagram = new InitialConnectionDatagram();
-                    ByteReader reader = datagram.Deserialize(receive);
-                    UdpTransport transport = new UdpTransport
+                    if (_isShuttingDown)
                     {
-                        UdpClient = udpClient
-                    };
-                    transport.SetupForServerUse(remoteIpEndPoint, MyEndPoint);
-                    switch (datagram.ConnectionMode)
+                        break;
+                    }
+                    if (!ShouldAcceptConnections)
                     {
-                        case InitialConnectionDatagram.Mode.Client:
-                            Log.GlobalInfo($"Connecting client {counter} from {remoteIpEndPoint.Address}:{remoteIpEndPoint.Port}");
-                            NetworkClient client = (NetworkClient)Activator.CreateInstance(ClientType);
-                            client.InitRemoteClient(counter, transport);
-                            OnClientConnected(client).Wait();
-                            _udpClients.Add(remoteIpEndPoint, client as UdpNetworkClient);
-                            break;
-                        case InitialConnectionDatagram.Mode.Channel:
-                            ChannelIdentity identity = new ChannelIdentity();
-                            identity.Deserialize(receive.Skip(datagram.GetLength()).ToArray());
-                            OnChannelConnected(transport, datagram, identity).Wait();
-                            break;
+                        continue;
+                    }
+                    if (Clients.Count >= Config.MaximumClients)
+                    {
+                        continue;
+                    }
+                    byte[] receive = udpClient.Receive(ref listener);
+                    IPEndPoint remoteIpEndPoint = listener;
+                    if (!_udpClients.TryGetValue(remoteIpEndPoint, out UdpNetworkClient client))
+                    {
+                        _ = Task.Run(async () =>
+                        {
+                            InitialConnectionDatagram datagram = new InitialConnectionDatagram();
+                            ByteReader reader = datagram.Deserialize(receive);
+                            UdpTransport transport = new UdpTransport
+                            {
+                                UdpClient = udpClient
+                            };
+                            transport.SetupForServerUse(remoteIpEndPoint, MyEndPoint);
+                            switch (datagram.ConnectionMode)
+                            {
+                                case InitialConnectionDatagram.Mode.Client:
+                                    lock (_counterLock)
+                                    {
+                                        counter++;
+                                        Log.GlobalInfo($"Connecting client {counter} from {remoteIpEndPoint.Address}:{remoteIpEndPoint.Port}");
+                                        NetworkClient newClient = (NetworkClient)Activator.CreateInstance(ClientType);
+                                        newClient.InitRemoteClient(counter, transport);
+                                    }
+                                    await OnClientConnected(client);
+                                    _udpClients.Add(remoteIpEndPoint, client as UdpNetworkClient);
+                                    break;
+                                case InitialConnectionDatagram.Mode.Channel:
+                                    ChannelIdentity identity = new ChannelIdentity();
+                                    identity.Deserialize(receive.Skip(datagram.GetLength()).ToArray());
+                                    await OnChannelConnected(transport, datagram, identity);
+                                    break;
+                            }
+                        });
+                    }
+                    else
+                    {
+                        UdpTransport transport = client.UdpTransport;
+                        await transport.ServerReceiveAsync(receive, remoteIpEndPoint);
                     }
                 }
-                else
-                {
-                    UdpNetworkClient client = _udpClients[remoteIpEndPoint];
-                    UdpTransport transport = client.UdpTransport;
-                    transport.ServerReceive(receive, remoteIpEndPoint);
-                }
-            }
+            }).Wait();
             Log.GlobalInfo("Shutting down!");
             return;
         }

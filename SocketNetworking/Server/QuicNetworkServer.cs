@@ -57,6 +57,8 @@ namespace SocketNetworking.Server
             return base.Validate();
         }
 
+        private readonly object _counterLock = new object();
+
         protected override void ServerStartThread()
         {
             Log.Info("Starting QUIC Server...");
@@ -135,8 +137,12 @@ namespace SocketNetworking.Server
                                 {
                                     case InitialConnectionDatagram.Mode.Client:
                                         QuicNetworkClient client = (QuicNetworkClient)Activator.CreateInstance(ClientType);
-                                        Log.Info($"Connecting client {counter} from {connection.RemoteEndPoint.Address}:{connection.RemoteEndPoint.Port}");
-                                        client.InitRemoteClient(counter, transport);
+                                        lock (_counterLock)
+                                        {
+                                            counter++;
+                                            Log.Info($"Connecting client {counter} from {connection.RemoteEndPoint.Address}:{connection.RemoteEndPoint.Port}");
+                                            client.InitRemoteClient(counter, transport);
+                                        }
                                         await OnClientConnected(client);
                                         break;
                                     case InitialConnectionDatagram.Mode.Channel:

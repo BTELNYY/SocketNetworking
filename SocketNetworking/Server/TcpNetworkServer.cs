@@ -42,6 +42,8 @@ namespace SocketNetworking.Server
             base.StartServer();
         }
 
+        private readonly object _counterLock = new object();
+
         protected override void ServerStartThread()
         {
             Log.Info("Server starting...");
@@ -91,9 +93,13 @@ namespace SocketNetworking.Server
                         switch (datagram.ConnectionMode)
                         {
                             case InitialConnectionDatagram.Mode.Client:
-                                Log.Info($"Connecting client {counter} from {remoteIpEndPoint.Address}:{remoteIpEndPoint.Port}");
                                 TcpNetworkClient client = (TcpNetworkClient)Activator.CreateInstance(ClientType);
-                                client.InitRemoteClient(counter, tcpTransport);
+                                lock (_counterLock)
+                                {
+                                    counter++;
+                                    Log.Info($"Connecting client {counter} from {remoteIpEndPoint.Address}:{remoteIpEndPoint.Port}");
+                                    client.InitRemoteClient(counter, tcpTransport);
+                                }
                                 await OnClientConnected(client);
                                 break;
                             case InitialConnectionDatagram.Mode.Channel:
@@ -105,7 +111,6 @@ namespace SocketNetworking.Server
                                 break;
                         }
                     });
-                    counter++;
                 }
                 Log.Info("Shutting down!");
                 serverSocket.Stop();

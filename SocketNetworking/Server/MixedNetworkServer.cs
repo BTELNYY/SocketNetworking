@@ -43,6 +43,8 @@ namespace SocketNetworking.Server
             }
         }
 
+        private readonly object _counterLock = new object();
+
         protected override void ServerStartThread()
         {
             ClientDisconnected += (dcClient) =>
@@ -114,10 +116,13 @@ namespace SocketNetworking.Server
                     {
                         case InitialConnectionDatagram.Mode.Client:
                             IPEndPoint remoteIpEndPoint = socket.Client.RemoteEndPoint as IPEndPoint;
-                            Log.Info($"Connecting client {counter} from {remoteIpEndPoint.Address}:{remoteIpEndPoint.Port} on TCP.");
                             MixedNetworkClient client = (MixedNetworkClient)Activator.CreateInstance(ClientType);
-                            Log.Debug("Client created");
-                            client.InitRemoteClient(counter, tcpTransport);
+                            lock (_counterLock)
+                            {
+                                counter++;
+                                Log.Info($"Connecting client {counter} from {remoteIpEndPoint.Address}:{remoteIpEndPoint.Port} on TCP.");
+                                client.InitRemoteClient(counter, tcpTransport);
+                            }
                             await OnClientConnected(client, x =>
                             {
                                 if (_awaitingUDPConnection.Contains(x))
@@ -136,7 +141,6 @@ namespace SocketNetworking.Server
                             break;
                     }
                 });
-                counter++;
             }
             Log.Info("Shutting down!");
             serverSocket.Stop();
@@ -159,86 +163,85 @@ namespace SocketNetworking.Server
                 {
                     continue;
                 }
-                try
-                {
-                    byte[] recieve = udpClient.Receive(ref listener);
-                    IPEndPoint remoteIpEndPoint = listener;
-                    if (!_udpClients.ContainsKey(remoteIpEndPoint))
+                Task.Run(async () => {
+                    try
                     {
-                        UdpTransport udpTransport = new UdpTransport()
+                        byte[] recieve = udpClient.Receive(ref listener);
+                        IPEndPoint remoteIpEndPoint = listener;
+                        if (!_udpClients.TryGetValue(remoteIpEndPoint, out MixedNetworkClient d_client))
                         {
-                            UdpClient = udpClient
-                        };
-                        udpTransport.SetupForServerUse(remoteIpEndPoint, MyEndPoint);
-                        if (recieve.Length == sizeof(int) * 2)
-                        {
-                            UDPConnectionDatagram datagram = new UDPConnectionDatagram();
-                            datagram.Deserialize(recieve);
-                            Log.Info($"Connecting client {datagram.ClientId} from {remoteIpEndPoint.Address}:{remoteIpEndPoint.Port} on UDP.");
-                            MixedNetworkClient client = _awaitingUDPConnection.Find(x => x.InitialUDPKey == datagram.PassKey && x.ClientID == datagram.ClientId);
-                            if (client == default(NetworkClient))
+                            UdpTransport udpTransport = new UdpTransport()
                             {
-                                Log.Error($"There was an error finding the client with NetID: {datagram.ClientId} and Passkey: {datagram.PassKey}");
-                                continue;
-                            }
-                            client.UdpTransport = udpTransport;
-                            lock (ClientLock)
+                                UdpClient = udpClient
+                            };
+                            udpTransport.SetupForServerUse(remoteIpEndPoint, MyEndPoint);
+                            InitialConnectionDatagram conDatagram = new InitialConnectionDatagram();
+                            UDPConnectionDatagram udpDatagram = new UDPConnectionDatagram();
+                            if (recieve.Length == udpDatagram.GetLength())
                             {
-                                _udpClients.Add(remoteIpEndPoint, client);
+                                udpDatagram.Deserialize(recieve);
+                                Log.Info($"Connecting client {udpDatagram.ClientId} from {remoteIpEndPoint.Address}:{remoteIpEndPoint.Port} on UDP.");
+                                MixedNetworkClient client = _awaitingUDPConnection.Find(x => x.InitialUDPKey == udpDatagram.PassKey && x.ClientID == udpDatagram.ClientId);
+                                if (client == default(NetworkClient))
+                                {
+                                    Log.Error($"There was an error finding the client with NetID: {udpDatagram.ClientId} and Passkey: {udpDatagram.PassKey}");
+                                    return;
+                                }
+                                client.UdpTransport = udpTransport;
+                                lock (ClientLock)
+                                {
+                                    _udpClients.Add(remoteIpEndPoint, client);
+                                }
+                                //Dont read the first message since its not actually a packet, and just the client ID and the passkey.
+                                _awaitingUDPConnection.Remove(client);
                             }
-                            //Dont read the first message since its not actually a packet, and just the client ID and the passkey.
-                            _awaitingUDPConnection.Remove(client);
+                            else if(recieve.Length > conDatagram.GetLength())
+                            {
+                                ByteReader reader = conDatagram.Deserialize(recieve);
+                                if (conDatagram.ConnectionMode != InitialConnectionDatagram.Mode.Channel)
+                                {
+                                    Log.Error($"{remoteIpEndPoint} connected and sent client connection datagram.");
+                                    udpTransport.Close();
+                                }
+                                else
+                                {
+                                    ChannelIdentity identity = new ChannelIdentity();
+                                    identity.Deserialize(recieve.Skip(conDatagram.GetLength()).ToArray());
+                                    await OnChannelConnected(udpTransport, conDatagram, identity);
+                                }
+                            }
                         }
                         else
                         {
-                            InitialConnectionDatagram datagram = new InitialConnectionDatagram();
-                            ByteReader reader = datagram.Deserialize(recieve);
-                            if (datagram.ConnectionMode != InitialConnectionDatagram.Mode.Channel)
-                            {
-                                Log.Error($"{remoteIpEndPoint} connected and sent client connection datagram.");
-                                udpTransport.Close();
-                            }
-                            else
-                            {
-                                ChannelIdentity identity = new ChannelIdentity();
-                                identity.Deserialize(recieve.Skip(datagram.GetLength()).ToArray());
-                                OnChannelConnected(udpTransport, datagram, identity).Wait();
-                            }
+                            d_client.UDPFailures = 0;
+                            await d_client.UdpTransport.ServerReceiveAsync(recieve, remoteIpEndPoint);
                         }
                     }
-                    else
+                    catch (Exception ex)
                     {
-                        MixedNetworkClient client = _udpClients[remoteIpEndPoint];
-                        client.UDPFailures = 0;
-                        client.UdpTransport.ServerReceive(recieve, remoteIpEndPoint);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Log.Error("UDP Client Listener Error: \n" + ex.ToString());
-                    if (_udpClients.ContainsKey(listener))
-                    {
-                        MixedNetworkClient client = _udpClients[listener];
-                        if (client.UDPFailures > 5)
+                        Log.Error("UDP Client Listener Error: \n" + ex.ToString());
+                        if (_udpClients.TryGetValue(listener, out MixedNetworkClient client))
                         {
-                            if (!client.IsConnected || !client.UdpTransport.IsConnected)
+                            if (client.UDPFailures > 5)
                             {
-                                lock (ClientLock)
+                                if (!client.IsConnected || !client.UdpTransport.IsConnected)
                                 {
-                                    _udpClients.Remove(listener);
+                                    lock (ClientLock)
+                                    {
+                                        _udpClients.Remove(listener);
+                                    }
                                 }
+                                client.Disconnect("UDP errors reached limit, You have failed to transmit valid packets.");
+                                return;
                             }
-                            client.Disconnect("UDP errors reached limit, You have failed to transmit valid packets.");
-                            continue;
+                            client.UDPFailures++;
                         }
-                        client.UDPFailures++;
+                        else
+                        {
+                            Log.Debug(listener.ToString());
+                        }
                     }
-                    else
-                    {
-                        Log.Debug(listener.ToString());
-                    }
-                    continue;
-                }
+                }).Wait();
             }
             Log.Info("Shutting down UDP Server!");
             udpClient.Dispose();

@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO.Pipelines;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading.Channels;
@@ -92,6 +93,11 @@ namespace SocketNetworking.Shared.Transports
         public virtual void ServerReceive(byte[] data, IPEndPoint endPoint)
         {
             _receivedBytes.Writer.TryWrite((data, endPoint));
+        }
+
+        public virtual async Task ServerReceiveAsync(byte[] data, IPEndPoint endPoint)
+        {
+            await _receivedBytes.Writer.WriteAsync((data, endPoint));
         }
 
         Channel<ValueTuple<byte[], IPEndPoint>> _receivedBytes = Channel.CreateUnbounded<ValueTuple<byte[], IPEndPoint>>();
@@ -188,6 +194,7 @@ namespace SocketNetworking.Shared.Transports
             {
                 UdpClient = null;
                 _serverIsConnected = false;
+                _receivedBytes = null;
                 return;
             }
             UdpClient?.Close();
