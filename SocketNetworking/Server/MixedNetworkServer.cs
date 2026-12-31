@@ -17,10 +17,12 @@ namespace SocketNetworking.Server
     /// </summary>
     public class MixedNetworkServer : TcpNetworkServer
     {
+        private static readonly List<MixedNetworkClient> mixedNetworkClients = new List<MixedNetworkClient>();
+
         /// <summary>
         /// List of <see cref="MixedNetworkClient"/>s who have connected via TCP, but are still not connected via UDP.
         /// </summary>
-        protected List<MixedNetworkClient> _awaitingUDPConnection = new List<MixedNetworkClient>();
+        protected List<MixedNetworkClient> _awaitingUDPConnection = mixedNetworkClients;
 
         /// <summary>
         /// List of <see cref="MixedNetworkClient"/>s matched to their <see cref="IPEndPoint"/>.
@@ -173,7 +175,8 @@ namespace SocketNetworking.Server
                 {
                     continue;
                 }
-                Task.Run(async () => {
+                Task.Run(async () =>
+                {
                     try
                     {
                         byte[] recieve = udpClient.Receive(ref listener);
@@ -205,7 +208,7 @@ namespace SocketNetworking.Server
                                 //Dont read the first message since its not actually a packet, and just the client ID and the passkey.
                                 _awaitingUDPConnection.Remove(client);
                             }
-                            else if(recieve.Length > conDatagram.GetLength())
+                            else if (recieve.Length > conDatagram.GetLength())
                             {
                                 ByteReader reader = conDatagram.Deserialize(recieve);
                                 if (conDatagram.ConnectionMode != InitialConnectionDatagram.Mode.Channel)

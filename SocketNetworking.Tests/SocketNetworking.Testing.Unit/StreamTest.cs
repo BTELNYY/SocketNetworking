@@ -9,10 +9,7 @@ namespace SocketNetworking.Testing.Unit
 
     }
 
-    public class TestStream : NetworkSyncedStream
+    public class TestStream(NetworkClient client, ushort id, int bufferSize) : NetworkSyncedStream(client, id, bufferSize)
     {
-        public TestStream(NetworkClient client, ushort id, int bufferSize) : base(client, id, bufferSize)
-        {
-        }
     }
 }

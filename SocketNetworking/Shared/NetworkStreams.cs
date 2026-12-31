@@ -24,7 +24,7 @@ namespace SocketNetworking.Shared
             Client = client;
         }
 
-        List<NetworkSyncedStream> _streams = new List<NetworkSyncedStream>();
+        private readonly List<NetworkSyncedStream> _streams = new List<NetworkSyncedStream>();
 
         public ushort NextID
         {
@@ -83,8 +83,10 @@ namespace SocketNetworking.Shared
                 }
                 StreamOpenRequestEvent @event = new StreamOpenRequestEvent(packet, false);
                 StreamOpenRequest?.Invoke(this, @event);
-                StreamPacket result = new StreamPacket();
-                result.StreamID = packet.StreamID;
+                StreamPacket result = new StreamPacket
+                {
+                    StreamID = packet.StreamID
+                };
                 if (@event.Accepted)
                 {
                     try

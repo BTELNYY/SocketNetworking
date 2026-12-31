@@ -13,7 +13,7 @@ namespace SocketNetworking.Shared.Attributes
         public NetworkDirection Direction { get; set; } = NetworkDirection.Any;
 
         /// <summary>
-        /// Attempts to make sure network invoked calls only originate from the proper client. because it is Server Authoritive, this property has no effect if the Network call is coming from the server. Effectively, this will check <see cref="INetworkObject.OwnerClientID"/> as well as the <see cref="INetworkObject.OwnershipMode"/> against the calling clients <see cref="NetworkClient.ClientID"/>.
+        /// Attempts to make sure network invoked calls only originate from the proper client. because it is Server Authoritive, this property has no effect if the Network call is coming from the server. Effectively, this will check <see cref="INetworkObject.OwnerClientID"/> as well as the <see cref="INetworkObject.OwnershipMode"/> against the calling clients <see cref="NetworkClient.ClientID"/>. This should always be <see langword="true"/>.
         /// </summary>
         public bool SecureMode { get; set; } = true;
 

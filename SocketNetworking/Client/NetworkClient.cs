@@ -443,8 +443,10 @@ namespace SocketNetworking.Client
                     throw new InvalidOperationException("Can't change authentication state on the client!");
                 }
                 _authenticated = value;
-                AuthenticationStateUpdate authenticationStateUpdate = new AuthenticationStateUpdate();
-                authenticationStateUpdate.State = value;
+                AuthenticationStateUpdate authenticationStateUpdate = new AuthenticationStateUpdate
+                {
+                    State = value
+                };
                 Send(authenticationStateUpdate);
                 AuthenticationStateChanged?.Invoke();
             }
@@ -2895,7 +2897,7 @@ namespace SocketNetworking.Client
         /// </summary>
         public event Action ChannelOpenFailed;
 
-        private List<int> _expectingChannels = new List<int>();
+        private readonly List<int> _expectingChannels = new List<int>();
 
         private readonly object _expectingChannelLock = new object();
 
@@ -2996,9 +2998,9 @@ namespace SocketNetworking.Client
         /// </returns>
         public Task<NetworkChannel> OpenChannelAsync(CancellationToken token = default)
         {
-            var tcs = new TaskCompletionSource<NetworkChannel>(TaskCreationOptions.None);
+            TaskCompletionSource<NetworkChannel> tcs = new TaskCompletionSource<NetworkChannel>(TaskCreationOptions.None);
             CancellationTokenRegistration registration = default;
-            
+
             if (token.CanBeCanceled)
             {
                 registration = token.Register(() =>
@@ -3050,10 +3052,12 @@ namespace SocketNetworking.Client
         /// </summary>
         /// <param name="id"></param>
         /// <param name="token"></param>
-        /// <returns></returns>
-        public Task CloseChannelAsync(int id, CancellationToken token = default)
+        /// <returns>
+        /// Always returns <see langword="true"/> for .NET Framework 4.8 reasons.
+        /// </returns>
+        public Task<bool> CloseChannelAsync(int id, CancellationToken token = default)
         {
-            var tcs = new TaskCompletionSource(TaskCreationOptions.None);
+            TaskCompletionSource<bool> tcs = new TaskCompletionSource<bool>(TaskCreationOptions.None);
             CancellationTokenRegistration registration = default;
 
             if (token.CanBeCanceled)
@@ -3068,7 +3072,7 @@ namespace SocketNetworking.Client
             {
                 if (chnnl.Id == id)
                 {
-                    tcs.SetResult();
+                    tcs.SetResult(true);
                 }
             };
             CloseChannel(id);

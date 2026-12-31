@@ -68,10 +68,12 @@ namespace BasicChat.Shared
 
         public void ClientSendMessage(string message)
         {
-            Message msg = new Message();
-            msg.Content = message;
-            msg.Sender = Avatar.NetworkID;
-            msg.Target = 0;
+            Message msg = new Message
+            {
+                Content = message,
+                Sender = Avatar.NetworkID,
+                Target = 0
+            };
             NetworkInvokeOnClient((Action<NetworkHandle, Message>)ServerGetMessage, msg);
             //NetworkInvoke(this, nameof(ServerGetMessage), msg);
         }
@@ -82,7 +84,7 @@ namespace BasicChat.Shared
         }
 
         [NetworkInvokable(NetworkDirection.Client)]
-        private void ServerGetMessage(NetworkHandle handle, Message message)
+        public void ServerGetMessage(NetworkHandle handle, Message message)
         {
             if (message.Sender != Avatar.NetworkID)
             {
@@ -119,7 +121,7 @@ namespace BasicChat.Shared
         }
 
         [NetworkInvokable(NetworkDirection.Server)]
-        private void ClientGetMessage(NetworkHandle handle, Message message)
+        public void ClientGetMessage(NetworkHandle handle, Message message)
         {
             if (message.Sender == 0)
             {

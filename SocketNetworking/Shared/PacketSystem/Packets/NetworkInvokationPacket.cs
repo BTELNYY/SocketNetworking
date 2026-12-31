@@ -55,7 +55,9 @@ namespace SocketNetworking.Shared.PacketSystem.Packets
 
         public override string ToString()
         {
+#pragma warning disable CS0618 // Type or member is obsolete
             return base.ToString() + $"TargetType: {TargetType}, MethodName: {MethodName}, CallbackID: {CallbackID}, IgnoreResult: {IgnoreResult}, Arguments: ({string.Join(" / ", Arguments)}";
         }
+#pragma warning restore CS0618 // Type or member is obsolete
     }
 }

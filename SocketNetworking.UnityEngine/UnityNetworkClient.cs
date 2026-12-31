@@ -28,7 +28,7 @@ namespace SocketNetworking.UnityEngine
                 }
                 catch (Exception ex)
                 {
-                    Log.Error($"Packet Handling Error: \n{ex.ToString()}");
+                    Log.Error($"Packet Handling Error: \n{ex}");
                 }
             });
         }

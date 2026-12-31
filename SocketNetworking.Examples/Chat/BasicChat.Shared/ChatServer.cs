@@ -1,5 +1,7 @@
-﻿using SocketNetworking.Client;
+﻿using System;
+using System.Linq;
 using SocketNetworking.Server;
+using SocketNetworking.Shared;
 
 namespace BasicChat.Shared
 {
@@ -7,9 +9,9 @@ namespace BasicChat.Shared
     {
         public static void SendMessage(Message message)
         {
-            foreach (NetworkClient client in Clients)
+            foreach (ChatClient client in Clients.Cast<ChatClient>())
             {
-                client.NetworkInvokeOnClient("ClientGetMessage", message);
+                client.NetworkInvokeOnClient((Action<NetworkHandle, Message>)client.ClientGetMessage, message);
             }
         }
     }

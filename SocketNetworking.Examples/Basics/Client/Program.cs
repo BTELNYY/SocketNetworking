@@ -11,7 +11,7 @@ namespace Basic.Client
     {
         public static NetworkClient Client;
 
-        static string Title = "ClientID: {id}, Latency: {ms}, Rx: {rxb}, Tx: {txb}";
+        static readonly string Title = "ClientID: {id}, Latency: {ms}, Rx: {rxb}, Tx: {txb}";
 
         public static void Main(string[] args)
         {

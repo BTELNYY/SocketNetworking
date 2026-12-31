@@ -42,7 +42,9 @@ namespace SocketNetworking.Testing.Unit
             NetworkInvocationPacket packet = new NetworkInvocationPacket()
             {
                 TargetType = GetType(),
+#pragma warning disable CS0618 // Type or member is obsolete
                 MethodName = nameof(NetworkInvocationPacket),
+#pragma warning restore CS0618 // Type or member is obsolete
                 CallbackID = 0,
                 Arguments = new List<SerializedData>()
                 {

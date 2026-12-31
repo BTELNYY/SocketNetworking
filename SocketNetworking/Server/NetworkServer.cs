@@ -262,17 +262,17 @@ namespace SocketNetworking.Server
         /// <summary>
         /// The <see cref="INetworkObject"/> which will be spawned for new <see cref="NetworkClient"/>s who connect. By default, this object will have <see cref="INetworkObject.ObjectVisibilityMode"/> set to <see cref="ObjectVisibilityMode.Everyone"/> and <see cref="INetworkObject.OwnershipMode"/> set to <see cref="OwnershipMode.Client"/>.
         /// </summary>
-        public static Type ClientAvatar = null;
+        public static Type ClientAvatar { get; set; } = null;
 
         /// <summary>
         /// Should the server be currently accepting connections? if this is set to false, the server will not reply to socket requests.
         /// </summary>
-        public bool ShouldAcceptConnections = true;
+        public bool ShouldAcceptConnections { get; set; } = true;
 
         /// <summary>
         /// Should clients be able to set themselves as ready using <see cref="SocketNetworking.Shared.PacketSystem.Packets.ReadyStateUpdatePacket"/>?
         /// </summary>
-        public static bool AllowClientSelfReady = true;
+        public static bool AllowClientSelfReady { get; set; } = true;
 
         private static Thread _serverThread;
 
@@ -305,7 +305,7 @@ namespace SocketNetworking.Server
 
         private static readonly Dictionary<int, NetworkClient> _clients = new Dictionary<int, NetworkClient>();
 
-        private static List<ClientHandler> handlers = new List<ClientHandler>();
+        private readonly static List<ClientHandler> _handlers = new List<ClientHandler>();
 
         /// <summary>
         /// Starts the server. If it is already started (see <see cref="HasServerStarted"/>), does nothing. Runs <see cref="Validate"/>, if this fails, does nothing.
@@ -324,12 +324,12 @@ namespace SocketNetworking.Server
                 return;
             }
             _serverInstance = this;
-            handlers.Capacity = Config.DefaultThreads;
+            _handlers.Capacity = Config.DefaultThreads;
             Log.Info($"Default Threads: {Config.DefaultThreads}");
             for (int i = 0; i < Config.DefaultThreads; i++)
             {
                 ClientHandler handler = new ClientHandler();
-                handlers.Add(handler);
+                _handlers.Add(handler);
                 Log.Info("Start Thread ID: " + i);
                 //handler.Start();
             }
@@ -407,7 +407,7 @@ namespace SocketNetworking.Server
         private static ClientHandler NextHandler()
         {
             ClientHandler bestHandler = null;
-            foreach (ClientHandler handler in handlers.Where(handler => handler.CurrentClientCount < Config.ClientsPerThread))
+            foreach (ClientHandler handler in _handlers.Where(handler => handler.CurrentClientCount < Config.ClientsPerThread))
             {
                 if (bestHandler == null)
                 {
@@ -434,7 +434,7 @@ namespace SocketNetworking.Server
             {
                 if (_clients.ContainsKey(myClient.ClientID))
                 {
-                    ClientHandler handler = handlers.FirstOrDefault(x => x.HasClient(myClient));
+                    ClientHandler handler = _handlers.FirstOrDefault(x => x.HasClient(myClient));
                     if (handler == null)
                     {
                         Log.Error("Unable to find the handler responsible for Client ID " + myClient.ClientID);
@@ -450,7 +450,7 @@ namespace SocketNetworking.Server
                 else
                 {
                     Log.Warning($"Can't remove client ID {myClient.ClientID}, not found!");
-                    ClientHandler handler = handlers.FirstOrDefault(x => x.HasClient(myClient));
+                    ClientHandler handler = _handlers.FirstOrDefault(x => x.HasClient(myClient));
                     if (handler == null)
                     {
                         Log.Error("Unable to find the handler responsible for Client ID " + myClient.ClientID);
@@ -494,7 +494,7 @@ namespace SocketNetworking.Server
             {
                 client.Disconnect("Server shutting down");
             }
-            foreach (ClientHandler handler in handlers)
+            foreach (ClientHandler handler in _handlers)
             {
                 handler.ClearClients();
             }
@@ -645,7 +645,7 @@ namespace SocketNetworking.Server
             }
             lock (ClientLock)
             {
-                foreach (NetworkClient client in _clients.Values)
+                foreach (NetworkClient client in _clients.Values.Where(x => predicate(x)))
                 {
                     client.Disconnect();
                 }
@@ -666,7 +666,7 @@ namespace SocketNetworking.Server
             }
             lock (ClientLock)
             {
-                foreach (NetworkClient client in _clients.Values)
+                foreach (NetworkClient client in _clients.Values.Where(x => predicate(x)))
                 {
                     client.Disconnect(reason);
                 }

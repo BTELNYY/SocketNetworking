@@ -17,7 +17,6 @@ using SocketNetworking.Shared.NetworkObjects;
 using SocketNetworking.Shared.PacketSystem;
 using SocketNetworking.Shared.PacketSystem.Packets;
 using SocketNetworking.Shared.Serialization;
-using SocketNetworking.Shared.Streams;
 using SocketNetworking.Shared.SyncVars;
 
 namespace SocketNetworking.Shared
@@ -47,7 +46,7 @@ namespace SocketNetworking.Shared
 
         private static readonly Dictionary<Type, int> _packetCache = new Dictionary<Type, int>();
 
-        private static List<Type> _dynamicAllocatedPackets = new List<Type>();
+        private static readonly List<Type> _dynamicAllocatedPackets = new List<Type>();
 
         /// <summary>
         /// Determines if the <see cref="Packet"/> is dynamically or statically allocated (for IDs)
@@ -156,14 +155,14 @@ namespace SocketNetworking.Shared
             return (NetworkDirection)location;
         }
 
-        public static Dictionary<Type, Type> TypeToTypeWrapper = new Dictionary<Type, Type>();
+        public static Dictionary<Type, Type> TypeToTypeWrapper { get; } = new Dictionary<Type, Type>();
 
-        private static ConcurrentDictionary<ulong, Assembly> assemblyNames = new ConcurrentDictionary<ulong, Assembly>();
+        private readonly static ConcurrentDictionary<ulong, Assembly> _assemblyNames = new ConcurrentDictionary<ulong, Assembly>();
 
         internal static bool HasAssemblyHash(Assembly assembly)
         {
             ulong hash = assembly.FullName.GetULongStringHash();
-            if (!assemblyNames.ContainsKey(hash))
+            if (!_assemblyNames.ContainsKey(hash))
             {
                 return false;
             }
@@ -172,7 +171,7 @@ namespace SocketNetworking.Shared
 
         internal static Assembly GetAssemblyFromHash(ulong hash)
         {
-            if (assemblyNames.TryGetValue(hash, out Assembly value))
+            if (_assemblyNames.TryGetValue(hash, out Assembly value))
             {
                 return value;
             }
@@ -182,9 +181,9 @@ namespace SocketNetworking.Shared
         internal static ulong GetHashFromAssembly(Assembly assembly)
         {
             ulong hash = assembly.FullName.GetULongStringHash();
-            if (!assemblyNames.ContainsKey(hash))
+            if (!_assemblyNames.ContainsKey(hash))
             {
-                assemblyNames.TryAdd(hash, assembly);
+                _assemblyNames.TryAdd(hash, assembly);
             }
             return hash;
         }
@@ -987,7 +986,7 @@ namespace SocketNetworking.Shared
         /// </returns>
         public static bool RemoveNetworkObject(INetworkObject networkObject)
         {
-            bool removed = _networkObjects.TryRemove(networkObject, out NetworkObjectData value);
+            bool removed = _networkObjects.TryRemove(networkObject, out NetworkObjectData _);
             if (removed)
             {
                 SendRemovedPulse(networkObject);
@@ -1056,12 +1055,14 @@ namespace SocketNetworking.Shared
                     Log.Debug($"Wrapper {obj.GetType().Name} maps to type {targetType.Name}");
                 }
             }
-            NetworkObjectData networkObjectCache = new NetworkObjectData();
-            networkObjectCache.TargetObject = t;
-            networkObjectCache.Invocables = new Dictionary<MethodInfo, NetworkInvokable>();
-            networkObjectCache.MethodToIndex = new Dictionary<MethodInfo, int>();
-            networkObjectCache.IndexToMethod = new Dictionary<int, MethodInfo>();
-            networkObjectCache.MessageListeners = new Dictionary<Type, List<Delegate>>();
+            NetworkObjectData networkObjectCache = new NetworkObjectData
+            {
+                TargetObject = t,
+                Invocables = new Dictionary<MethodInfo, NetworkInvokable>(),
+                MethodToIndex = new Dictionary<MethodInfo, int>(),
+                IndexToMethod = new Dictionary<int, MethodInfo>(),
+                MessageListeners = new Dictionary<Type, List<Delegate>>()
+            };
             int counter = 0;
             networkObjectCache.Listeners = new Dictionary<Type, List<PacketListenerData>>();
             networkObjectCache.SyncVars = new List<FieldInfo>();
@@ -1377,9 +1378,9 @@ namespace SocketNetworking.Shared
 
         #region Network Invoke
 
-        private static List<int> NetworkInvocations = new List<int>();
+        private readonly static List<int> _networkInvocations = new List<int>();
 
-        private static List<NetworkInvokationResultPacket> Results = new List<NetworkInvokationResultPacket>();
+        private readonly static List<NetworkInvokationResultPacket> _networkInvocationResults = new List<NetworkInvokationResultPacket>();
 
         public static event Action<NetworkInvokationResultPacket> OnNetworkInvocationResult;
 
@@ -1391,14 +1392,14 @@ namespace SocketNetworking.Shared
         /// <returns></returns>
         public static bool IsReady(int callBack, out NetworkInvokationResultPacket packet)
         {
-            if (Results.Where(x => x.CallbackID == callBack).Any())
+            if (_networkInvocationResults.Where(x => x.CallbackID == callBack).Any())
             {
                 packet = null;
                 return false;
             }
             else
             {
-                packet = Results.Where(x => x.CallbackID == callBack).FirstOrDefault();
+                packet = _networkInvocationResults.Where(x => x.CallbackID == callBack).FirstOrDefault();
                 return true;
             }
         }
@@ -1415,7 +1416,7 @@ namespace SocketNetworking.Shared
                 Log.Warning("Attempted to get not ready network invocation result with callback ID: " + callback);
                 return null;
             }
-            Results.Remove(packet);
+            _networkInvocationResults.Remove(packet);
             return packet;
         }
 
@@ -1467,7 +1468,7 @@ namespace SocketNetworking.Shared
             {
                 Log.Error("Network Invocation failed. Error: " + packet.ErrorMessage);
             }
-            Results.Add(packet);
+            _networkInvocationResults.Add(packet);
             OnNetworkInvocationResult?.Invoke(packet);
         }
 
@@ -1607,11 +1608,13 @@ namespace SocketNetworking.Shared
             }
             if (!localCall)
             {
-                NetworkInvocations.Remove(packet.NetworkIDTarget);
-                NetworkInvokationResultPacket resultPacket = new NetworkInvokationResultPacket();
-                resultPacket.CallbackID = packet.CallbackID;
-                resultPacket.Result = ByteConvert.Serialize(result);
-                resultPacket.IgnoreResult = packet.IgnoreResult;
+                _networkInvocations.Remove(packet.NetworkIDTarget);
+                NetworkInvokationResultPacket resultPacket = new NetworkInvokationResultPacket
+                {
+                    CallbackID = packet.CallbackID,
+                    Result = ByteConvert.Serialize(result),
+                    IgnoreResult = packet.IgnoreResult
+                };
                 Receiver.Send(resultPacket);
             }
             return result;
@@ -1712,18 +1715,20 @@ namespace SocketNetworking.Shared
                     }
                 }
             }
-            NetworkInvocationPacket packet = new NetworkInvocationPacket();
-            packet.NetworkIDTarget = targetID;
-            packet.MethodName = methodName;
-            packet.MethodIndex = index;
+            NetworkInvocationPacket packet = new NetworkInvocationPacket
+            {
+                NetworkIDTarget = targetID,
+                MethodName = methodName,
+                MethodIndex = index
+            };
             foreach (object arg in args)
             {
                 SerializedData data = ByteConvert.Serialize(arg);
                 packet.Arguments.Add(data);
             }
             packet.TargetType = target.GetType();
-            int callbackID = NetworkInvocations.GetFirstEmptySlot();
-            NetworkInvocations.Add(callbackID);
+            int callbackID = _networkInvocations.GetFirstEmptySlot();
+            _networkInvocations.Add(callbackID);
             packet.CallbackID = callbackID;
             packet.IgnoreResult = ignoreResult;
             if (invokable.Priority)
@@ -1763,7 +1768,7 @@ namespace SocketNetworking.Shared
             {
                 args = Array.Empty<object>();
             }
-            object target = methodTarget.Target ?? throw new NetworkInvocationException($"Unable to find the NetworkObject this packet is referencing.", new ArgumentNullException(nameof(methodTarget)));
+            object target = methodTarget.Target ?? throw new NetworkInvocationException($"Unable to find the NetworkObject this call is referencing.", new ArgumentNullException(nameof(methodTarget)));
             int targetID = 0;
             if (target is INetworkObject networkObject)
             {
@@ -1819,20 +1824,22 @@ namespace SocketNetworking.Shared
                     }
                 }
             }
-            NetworkInvocationPacket packet = new NetworkInvocationPacket();
-            packet.NetworkIDTarget = targetID;
+            NetworkInvocationPacket packet = new NetworkInvocationPacket
+            {
+                NetworkIDTarget = targetID,
 #pragma warning disable CS0618 // Type or member is obsolete
-            packet.MethodName = string.Empty;
+                MethodName = string.Empty,
 #pragma warning restore CS0618 // Type or member is obsolete
-            packet.MethodIndex = index;
+                MethodIndex = index
+            };
             foreach (object arg in args)
             {
                 SerializedData data = ByteConvert.Serialize(arg);
                 packet.Arguments.Add(data);
             }
             packet.TargetType = target.GetType();
-            int callbackID = NetworkInvocations.GetFirstEmptySlot();
-            NetworkInvocations.Add(callbackID);
+            int callbackID = _networkInvocations.GetFirstEmptySlot();
+            _networkInvocations.Add(callbackID);
             packet.CallbackID = callbackID;
             packet.IgnoreResult = ignoreResult;
             if (invokable.Priority)
@@ -1927,7 +1934,7 @@ namespace SocketNetworking.Shared
         /// <returns></returns>
         public static Task<T> NetworkInvokeAsync<T>(NetworkClient sender, Delegate @delegate, CancellationToken token = default, params object[] args)
         {
-            var tcs = new TaskCompletionSource<T>(TaskCreationOptions.None);
+            TaskCompletionSource<T> tcs = new TaskCompletionSource<T>(TaskCreationOptions.None);
             CancellationTokenRegistration registration = default;
 
             if (token.CanBeCanceled)
@@ -2048,7 +2055,7 @@ namespace SocketNetworking.Shared
                 Log.Error($"NetworkInvokeOnClient on method {target.Method.Name} failed remotely! Error: " + resultPacket.ErrorMessage);
                 return default;
             }
-            object result = ByteConvert.Deserialize(resultPacket.Result, out int read);
+            object result = ByteConvert.Deserialize(resultPacket.Result, out int _);
             if (result == null)
             {
                 return default;
@@ -2107,7 +2114,7 @@ namespace SocketNetworking.Shared
                 Log.Error($"NetworkInvokeOnClient on method {target.Method.Name} failed remotely! Error: " + resultPacket.ErrorMessage);
                 return default;
             }
-            object result = ByteConvert.Deserialize(resultPacket.Result, out int read);
+            object result = ByteConvert.Deserialize(resultPacket.Result, out int _);
             if (result == null)
             {
                 return default;

@@ -79,8 +79,7 @@ namespace SocketNetworking.Server
                     _ = Task.Run(async () =>
                     {
                         TcpTransport tcpTransport = new TcpTransport(socket);
-                        IPEndPoint remoteIpEndPoint = socket.Client.RemoteEndPoint as IPEndPoint;
-                        if (remoteIpEndPoint == null)
+                        if (!(socket.Client.RemoteEndPoint is IPEndPoint remoteIpEndPoint))
                         {
                             Log.Error("Remote Endpoint is null, this shouldn't happen!");
                             tcpTransport.Close();
