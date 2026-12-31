@@ -2870,6 +2870,11 @@ namespace SocketNetworking.Client
         /// </summary>
         public event Action<NetworkChannel> ChannelClosed;
 
+        /// <summary>
+        /// Called when a <see cref="NetworkChannel"/> fails to be opened.
+        /// </summary>
+        public event Action ChannelOpenFailed;
+
         private List<int> _expectingChannels = new List<int>();
 
         private readonly object _expectingChannelLock = new object();
@@ -2891,6 +2896,17 @@ namespace SocketNetworking.Client
             if (CurrentClientLocation == ClientLocation.Remote)
             {
                 NetworkInvokeOnClient((Action<NetworkHandle>)RpcServerRequestChannel, new object[] { });
+                Task.Run(async () =>
+                {
+                    int counter = 0;
+                    counter = _channelCounter + 1;
+                    // Wait 3 seconds before assuming we failed to establish a channel.
+                    await Task.Delay(1000 * 3);
+                    if (counter == _channelCounter)
+                    {
+                        ChannelOpenFailed?.Invoke();
+                    }
+                });
             }
             else
             {
@@ -2902,6 +2918,7 @@ namespace SocketNetworking.Client
                     if (!serverExpecting)
                     {
                         Log.Error("Server is not expecting channels right now.");
+                        ChannelOpenFailed?.Invoke();
                         return;
                     }
                     InitialConnectionDatagram datagram = new InitialConnectionDatagram()
@@ -2910,7 +2927,13 @@ namespace SocketNetworking.Client
                         ConnectionMode = InitialConnectionDatagram.Mode.Channel,
                         PassKey = passkey,
                     };
-                    transport.Connect(ConnectedHostname, ConnectedPort);
+                    Exception ex = transport.Connect(ConnectedHostname, ConnectedPort);
+                    if (ex != null)
+                    {
+                        Log.Error("Failed to connect channel to the server.");
+                        ChannelOpenFailed?.Invoke();
+                        return;
+                    }
                     lock (_channelLock)
                     {
                         ChannelIdentity identity = new ChannelIdentity()
@@ -2926,6 +2949,7 @@ namespace SocketNetworking.Client
                         if (reply.Item2 != null)
                         {
                             Log.Error("Failed to open transport due to IO Error:\n" + reply.Item2.ToString());
+                            ChannelOpenFailed?.Invoke();
                             return;
                         }
                         else
@@ -2941,6 +2965,38 @@ namespace SocketNetworking.Client
                     }
                 });
             }
+        }
+
+        /// <summary>
+        /// Attempts to open a <see cref="NetworkChannel"/>.
+        /// </summary>
+        /// <param name="token"></param>
+        /// <returns>
+        /// <see langword="null"/> if the channel failed to open or a <see cref="NetworkChannel"/> if opening suceeded.
+        /// </returns>
+        public Task<NetworkChannel> OpenChannelAsync(CancellationToken token = default)
+        {
+            var tcs = new TaskCompletionSource<NetworkChannel>(TaskCreationOptions.RunContinuationsAsynchronously);
+            CancellationTokenRegistration registration = default;
+            
+            if (token.CanBeCanceled)
+            {
+                registration = token.Register(() =>
+                {
+                    tcs.TrySetCanceled(token);
+                });
+            }
+
+            ChannelOpenFailed += () =>
+            {
+                tcs.SetResult(null);
+            };
+            ChannelOpened += (chnnl) =>
+            {
+                tcs.SetResult(chnnl);
+            };
+            OpenChannel();
+            return tcs.Task;
         }
 
         public void CloseChannel(int id)
@@ -2967,6 +3023,36 @@ namespace SocketNetworking.Client
                 }
                 ChannelClosed?.Invoke(channel);
             });
+        }
+
+        /// <summary>
+        /// Attempts to close a <see cref="NetworkChannel"/>.
+        /// </summary>
+        /// <param name="id"></param>
+        /// <param name="token"></param>
+        /// <returns></returns>
+        public Task CloseChannelAsync(int id, CancellationToken token = default)
+        {
+            var tcs = new TaskCompletionSource(TaskCreationOptions.None);
+            CancellationTokenRegistration registration = default;
+
+            if (token.CanBeCanceled)
+            {
+                registration = token.Register(() =>
+                {
+                    tcs.TrySetCanceled(token);
+                });
+            }
+
+            ChannelClosed += (chnnl) =>
+            {
+                if (chnnl.Id == id)
+                {
+                    tcs.SetResult();
+                }
+            };
+            CloseChannel(id);
+            return tcs.Task;
         }
 
         [NetworkInvokable]
