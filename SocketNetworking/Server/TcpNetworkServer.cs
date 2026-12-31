@@ -88,7 +88,12 @@ namespace SocketNetworking.Server
                         }
                         InitialConnectionDatagram datagram = new InitialConnectionDatagram();
                         byte[] buff = new byte[datagram.GetLength()];
-                        tcpTransport.Stream.Read(buff, 0, datagram.GetLength());
+#if NET8_0_OR_GREATER
+                        await socket.GetStream().ReadAsync(buff.AsMemory(0, datagram.GetLength()));
+#endif
+#if !NET8_0_OR_GREATER
+                        await socket.GetStream().ReadAsync(buff, 0, buff.Length);
+#endif
                         ByteReader reader = datagram.Deserialize(buff);
                         switch (datagram.ConnectionMode)
                         {
@@ -105,7 +110,12 @@ namespace SocketNetworking.Server
                             case InitialConnectionDatagram.Mode.Channel:
                                 ChannelIdentity identity = new ChannelIdentity();
                                 byte[] channelIdent = new byte[identity.GetLength()];
-                                socket.GetStream().Read(channelIdent, 0, identity.GetLength());
+#if NET8_0_OR_GREATER
+                                await socket.GetStream().ReadAsync(channelIdent.AsMemory(0, identity.GetLength()));
+#endif
+#if !NET8_0_OR_GREATER
+                                await socket.GetStream().ReadAsync(channelIdent, 0, channelIdent.Length);
+#endif
                                 identity.Deserialize(channelIdent);
                                 await OnChannelConnected(tcpTransport, datagram, identity);
                                 break;

@@ -77,39 +77,44 @@ namespace SocketNetworking.Server
             int counter = 0;
             _serverState = ServerState.Ready;
             InvokeServerReady();
-            while (true)
+            Task.Run(async () =>
             {
-                if (_isShuttingDown)
+                while (true)
                 {
-                    Log.Info("Shutting down!");
-                    break;
-                }
-                if (!ShouldAcceptConnections)
-                {
-                    continue;
-                }
-                TcpClient socket = serverSocket.AcceptTcpClient();
-                if (!ShouldAcceptConnections)
-                {
-                    socket.Close();
-                    continue;
-                }
-                if (Clients.Count >= Config.MaximumClients)
-                {
-                    //Do not accept.
-                    Log.Info("Rejected a client because the server is full.");
-                    socket.Close();
-                    continue;
-                }
-                else
-                {
-                    Log.Debug($"New socket connected! " + socket.Client.RemoteEndPoint);
-                }
-                _ = Task.Run(async () =>
-                {
+                    if (_isShuttingDown)
+                    {
+                        Log.Info("Shutting down!");
+                        break;
+                    }
+                    if (!ShouldAcceptConnections)
+                    {
+                        continue;
+                    }
+                    TcpClient socket = await serverSocket.AcceptTcpClientAsync();
+                    if (!ShouldAcceptConnections)
+                    {
+                        socket.Close();
+                        continue;
+                    }
+                    if (Clients.Count >= Config.MaximumClients)
+                    {
+                        //Do not accept.
+                        Log.Info("Rejected a client because the server is full.");
+                        socket.Close();
+                        continue;
+                    }
+                    else
+                    {
+                        Log.Debug($"New socket connected! " + socket.Client.RemoteEndPoint);
+                    }
                     InitialConnectionDatagram datagram = new InitialConnectionDatagram();
                     byte[] buff = new byte[datagram.GetLength()];
-                    socket.GetStream().Read(buff, 0, datagram.GetLength());
+#if NET8_0_OR_GREATER
+                    await socket.GetStream().ReadAsync(buff.AsMemory(0, datagram.GetLength()));
+#endif
+#if !NET8_0_OR_GREATER
+                    await socket.GetStream().ReadAsync(buff, 0, buff.Length);
+#endif
                     ByteReader reader = datagram.Deserialize(buff);
                     TcpTransport tcpTransport = new TcpTransport(socket);
                     switch (datagram.ConnectionMode)
@@ -135,13 +140,18 @@ namespace SocketNetworking.Server
                         case InitialConnectionDatagram.Mode.Channel:
                             ChannelIdentity identity = new ChannelIdentity();
                             byte[] channelIdent = new byte[identity.GetLength()];
-                            socket.GetStream().Read(channelIdent, 0, identity.GetLength());
+#if NET8_0_OR_GREATER
+                            await socket.GetStream().ReadAsync(channelIdent.AsMemory(0, identity.GetLength()));
+#endif
+#if !NET8_0_OR_GREATER
+                            await socket.GetStream().ReadAsync(channelIdent, 0, channelIdent.Length);
+#endif
                             identity.Deserialize(channelIdent);
                             await OnChannelConnected(tcpTransport, datagram, identity);
                             break;
                     }
-                });
-            }
+                }
+            }).Wait();
             Log.Info("Shutting down!");
             serverSocket.Stop();
         }

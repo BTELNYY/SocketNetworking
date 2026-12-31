@@ -126,7 +126,7 @@ namespace SocketNetworking.Server
                                 QuicStream stream = await connection.AcceptInboundStreamAsync();
                                 InitialConnectionDatagram datagram = new InitialConnectionDatagram();
                                 byte[] buff = new byte[datagram.GetLength()];
-                                stream.Read(buff, 0, datagram.GetLength());
+                                await stream.ReadAsync(buff.AsMemory(0, datagram.GetLength()));
                                 ByteReader reader = datagram.Deserialize(buff);
                                 QuicTransport transport = new QuicTransport()
                                 {
@@ -148,7 +148,7 @@ namespace SocketNetworking.Server
                                     case InitialConnectionDatagram.Mode.Channel:
                                         ChannelIdentity identity = new ChannelIdentity();
                                         byte[] channelIdent = new byte[identity.GetLength()];
-                                        stream.Read(channelIdent, 0, identity.GetLength());
+                                        await stream.ReadAsync(channelIdent.AsMemory(0, identity.GetLength()));
                                         identity.Deserialize(channelIdent);
                                         await OnChannelConnected(transport, datagram, identity);
                                         break;
