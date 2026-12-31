@@ -6,6 +6,9 @@ using SocketNetworking.Shared.Transports;
 
 namespace SocketNetworking.Shared.Streams
 {
+    /// <summary>
+    /// A network connected <see cref="Stream"/>. It is assumed that the developer will handle reading and writing rather than the library. You are responsible for reading and writing from the stream.
+    /// </summary>
     public class NetworkChannel : Stream
     {
         public NetworkChannel(NetworkTransport transport, ChannelIdentity identity)
@@ -15,12 +18,24 @@ namespace SocketNetworking.Shared.Streams
             Id = identity.Id;
         }
 
+        /// <summary>
+        /// Whether or not the <see cref="NetworkChannel"/> is ready to send/receive data.
+        /// </summary>
         public bool Open { get; set; } = false;
 
+        /// <summary>
+        /// Flags which the <see cref="NetworkChannel"/> uses.
+        /// </summary>
         public ChannelFlags Flags { get; }
 
+        /// <summary>
+        /// The ID of the stream as defined by the client.
+        /// </summary>
         public int Id { get; }
 
+        /// <summary>
+        /// The <see cref="NetworkTransport"/> which is used for sending and receiving data.
+        /// </summary>
         public NetworkTransport Transport { get; }
 
         public override bool CanRead => Flags.HasFlag(ChannelFlags.Read);
@@ -30,6 +45,16 @@ namespace SocketNetworking.Shared.Streams
         public override bool CanWrite => Flags.HasFlag(ChannelFlags.Write);
 
         public override long Length => throw new NotSupportedException();
+
+        /// <summary>
+        /// Number of bytes sent via this channels <see cref="NetworkTransport"/>.
+        /// </summary>
+        public ulong BytesSent => Transport.SentBytes;
+
+        /// <summary>
+        /// Number of bytes received sent via this channels <see cref="NetworkTransport"/>.
+        /// </summary>
+        public ulong BytesReceived => Transport.ReceivedBytes;
 
         public override long Position
         {
@@ -56,7 +81,7 @@ namespace SocketNetworking.Shared.Streams
 
         public override int Read(byte[] buffer, int offset, int count)
         {
-            if (!CanRead)
+            if (!CanRead || !Open)
             {
                 throw new NotSupportedException();
             }
@@ -81,7 +106,7 @@ namespace SocketNetworking.Shared.Streams
 
         public override void Write(byte[] buffer, int offset, int count)
         {
-            if (!CanWrite)
+            if (!CanWrite || !Open)
             {
                 throw new NotSupportedException();
             }
@@ -101,6 +126,9 @@ namespace SocketNetworking.Shared.Streams
         }
     }
 
+    /// <summary>
+    /// Represents the identity of the <see cref="NetworkChannel"/>.
+    /// </summary>
     public struct ChannelIdentity : IByteSerializable
     {
         public ChannelFlags Flags;
@@ -133,7 +161,13 @@ namespace SocketNetworking.Shared.Streams
     public enum ChannelFlags : byte
     {
         None = 0,
+        /// <summary>
+        /// Set to allow reading.
+        /// </summary>
         Read = 0b0000001,
+        /// <summary>
+        /// Set to allow writing.
+        /// </summary>
         Write = 0b0000010,
         All = 0b11111111,
     }

@@ -20,6 +20,10 @@ namespace SocketNetworking.Client
             Transport = new TcpTransport();
         }
 
+        public override ulong BytesSent => base.BytesSent + UdpTransport.SentBytes;
+
+        public override ulong BytesReceived => base.BytesReceived + UdpTransport.ReceivedBytes;
+
         protected override void OnLocalStopClient()
         {
             UdpTransport?.Close();
@@ -419,5 +423,4 @@ namespace SocketNetworking.Client
             return writer;
         }
     }
-
 }
