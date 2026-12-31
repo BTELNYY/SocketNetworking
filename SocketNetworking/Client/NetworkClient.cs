@@ -2917,7 +2917,7 @@ namespace SocketNetworking.Client
         {
             if (CurrentClientLocation == ClientLocation.Remote)
             {
-                NetworkInvokeOnClient((Action<NetworkHandle>)RpcServerRequestChannel, flags);
+                NetworkInvokeOnClient((Action<NetworkHandle, ChannelFlags>)RpcServerRequestChannel, flags);
                 Task.Run(async () =>
                 {
                     int counter = 0;
