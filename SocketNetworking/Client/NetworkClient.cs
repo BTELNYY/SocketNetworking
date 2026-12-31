@@ -1475,10 +1475,30 @@ namespace SocketNetworking.Client
             return NetworkManager.NetworkInvokeBlocking<T>(obj, this, methodName, args, maxTimeMs);
         }
 
-
+        /// <summary>
+        /// Performs a blocking remote call.
+        /// </summary>
+        /// <typeparam name="T"></typeparam>
+        /// <param name="target"></param>
+        /// <param name="maxTimeMs"></param>
+        /// <param name="args"></param>
+        /// <returns></returns>
         public T NetworkInvokeBlocking<T>(Delegate target, float maxTimeMs = 5000, params object[] args)
         {
             return NetworkManager.NetworkInvokeBlocking<T>(this, target, args, maxTimeMs);
+        }
+
+        /// <summary>
+        /// Performs an async remote call.
+        /// </summary>
+        /// <typeparam name="T"></typeparam>
+        /// <param name="target"></param>
+        /// <param name="token"></param>
+        /// <param name="args"></param>
+        /// <returns></returns>
+        public Task<T> NetworkInvokeAsync<T>(Delegate target, CancellationToken token = default, params object[] args)
+        {
+            return NetworkManager.NetworkInvokeAsync<T>(this, target, token, args);
         }
 
         /// <summary>
@@ -2976,7 +2996,7 @@ namespace SocketNetworking.Client
         /// </returns>
         public Task<NetworkChannel> OpenChannelAsync(CancellationToken token = default)
         {
-            var tcs = new TaskCompletionSource<NetworkChannel>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var tcs = new TaskCompletionSource<NetworkChannel>(TaskCreationOptions.None);
             CancellationTokenRegistration registration = default;
             
             if (token.CanBeCanceled)

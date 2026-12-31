@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
 using System.Security;
+using System.Threading;
 using System.Threading.Tasks;
 using SocketNetworking.Client;
 using SocketNetworking.Misc;
@@ -16,6 +17,7 @@ using SocketNetworking.Shared.NetworkObjects;
 using SocketNetworking.Shared.PacketSystem;
 using SocketNetworking.Shared.PacketSystem.Packets;
 using SocketNetworking.Shared.Serialization;
+using SocketNetworking.Shared.Streams;
 using SocketNetworking.Shared.SyncVars;
 
 namespace SocketNetworking.Shared
@@ -1893,6 +1895,57 @@ namespace SocketNetworking.Shared
         {
             NetworkInvocationPacket packet = NetworkInvoke(sender, @delegate, args, false);
             return new NetworkInvocationCallback<T>(packet.CallbackID);
+        }
+
+        /// <summary>
+        /// Performs a network call to run <paramref name="delegate"/>, you will recieve a call to <paramref name="callback"/>.
+        /// </summary>
+        /// <typeparam name="T"></typeparam>
+        /// <param name="sender"></param>
+        /// <param name="delegate"></param>
+        /// <param name="callback"></param>
+        /// <param name="args"></param>
+        public static void NetworkInvoke<T>(NetworkClient sender, Delegate @delegate, Action<NetworkHandle, T> callback, params object[] args)
+        {
+            NetworkInvocationPacket packet = NetworkInvoke(sender, @delegate, args, false);
+            OnNetworkInvocationResult += (result) =>
+            {
+                NetworkHandle handle = new NetworkHandle(sender, result);
+                T data = ByteConvert.Deserialize<T>(result.Result, out int _);
+                callback(handle, data);
+            };
+        }
+
+        /// <summary>
+        /// Performs an async remote call.
+        /// </summary>
+        /// <typeparam name="T"></typeparam>
+        /// <param name="sender"></param>
+        /// <param name="delegate"></param>
+        /// <param name="token"></param>
+        /// <param name="args"></param>
+        /// <returns></returns>
+        public static Task<T> NetworkInvokeAsync<T>(NetworkClient sender, Delegate @delegate, CancellationToken token = default, params object[] args)
+        {
+            var tcs = new TaskCompletionSource<T>(TaskCreationOptions.None);
+            CancellationTokenRegistration registration = default;
+
+            if (token.CanBeCanceled)
+            {
+                registration = token.Register(() =>
+                {
+                    tcs.TrySetCanceled(token);
+                });
+            }
+
+            OnNetworkInvocationResult += (result) =>
+            {
+                T data = ByteConvert.Deserialize<T>(result.Result, out int _);
+                tcs.SetResult(data);
+            };
+
+            NetworkInvoke(sender, @delegate, args, false);
+            return tcs.Task;
         }
 
         /// <summary>
