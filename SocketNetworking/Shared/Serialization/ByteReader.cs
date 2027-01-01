@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Text;
@@ -30,6 +31,10 @@ namespace SocketNetworking.Shared.Serialization
             {
                 lock (_lock)
                 {
+                    if (_stream != null)
+                    {
+                        return (int)_stream.Length;
+                    }
                     return _workingSetData.Length;
                 }
             }
@@ -44,6 +49,10 @@ namespace SocketNetworking.Shared.Serialization
             {
                 lock (_lock)
                 {
+                    if (_stream != null)
+                    {
+                        return _stream.Length == 0;
+                    }
                     return _workingSetData.Length == 0;
                 }
             }
@@ -51,13 +60,7 @@ namespace SocketNetworking.Shared.Serialization
 
         private byte[] _workingSetData = new byte[] { };
 
-        public byte[] WorkingSet
-        {
-            get
-            {
-                return _workingSetData;
-            }
-        }
+        private int _bytesRead = 0;
 
         /// <summary>
         /// Represents how many bytes have been removed from the working set compared to the original data, or how many bytes you have read from the array.
@@ -68,7 +71,14 @@ namespace SocketNetworking.Shared.Serialization
             {
                 lock (_lock)
                 {
-                    return RawData.Length - _workingSetData.Length;
+                    if (_stream == null)
+                    {
+                        return RawData.Length - _workingSetData.Length;
+                    }
+                    else
+                    {
+                        return _bytesRead;
+                    }
                 }
             }
         }
@@ -81,12 +91,16 @@ namespace SocketNetworking.Shared.Serialization
             _workingSetData = RawData;
         }
 
-        //private Stream _stream;
+        private Stream _stream;
 
-        //public ByteReader(Stream stream)
-        //{
-        //    this._stream = stream;
-        //}
+        /// <summary>
+        /// Allows for the usage of a <see cref="Stream"/> as the data source. Note that operations cannot move more bytes than <see cref="int.MaxValue"/>, although you can split it up into several operations if needed.
+        /// </summary>
+        /// <param name="stream"></param>
+        public ByteReader(Stream stream)
+        {
+            this._stream = stream;
+        }
 
         public ByteReader(byte[] data, bool showDebug) : this(data)
         {
@@ -193,6 +207,12 @@ namespace SocketNetworking.Shared.Serialization
         {
             lock (_lock)
             {
+                if (_stream != null)
+                {
+                    byte[] buffer = new byte[length];
+                    _stream.Read(buffer, 0, length);
+                    return buffer;
+                }
                 byte[] data = _workingSetData.Take(length).ToArray();
                 Remove(length);
                 return data;
@@ -203,6 +223,12 @@ namespace SocketNetworking.Shared.Serialization
         {
             lock (_lock)
             {
+                if (_stream != null)
+                {
+                    byte[] buffer = new byte[length];
+                    _stream.Read(buffer, 0, (int)length);
+                    return buffer;
+                }
                 byte[] data = _workingSetData.TakeLong(length).ToArray();
                 Remove(length);
                 return data;

@@ -58,12 +58,31 @@ namespace SocketNetworking.Shared.Serialization
 
         private Stream _stream;
 
+        /// <summary>
+        /// Allows for the usage of a <see cref="Stream"/> as the data destination. Note that operations cannot move more bytes than <see cref="int.MaxValue"/>, although you can split it up into several operations if needed.
+        /// </summary>
+        /// <param name="stream"></param>
         public ByteWriter(Stream stream)
         {
             this._stream = stream;
         }
 
-        private long written;
+        private int _written;
+
+        /// <summary>
+        /// Amount of bytes written.
+        /// </summary>
+        public int Written
+        {
+            get
+            {
+                if (_stream != null)
+                {
+                    return _written;
+                }
+                return _workingSetData.Length;
+            }
+        }
 
         ~ByteWriter()
         {
@@ -78,7 +97,7 @@ namespace SocketNetworking.Shared.Serialization
         {
             lock (_lock)
             {
-                written += data.LongLength;
+                _written += data.Length;
                 if (_stream == null)
                 {
                     _workingSetData = _workingSetData.FastConcat(data).ToArray();
@@ -201,17 +220,17 @@ namespace SocketNetworking.Shared.Serialization
                 {
                     throw new NetworkConversionException("Byte array too long!");
                 }
-                int oldLength = _workingSetData.Length;
-                int expectedLength = sizeof(ushort) + data.Length + _workingSetData.Length;
+                int oldLength = Written;
+                int expectedLength = sizeof(ushort) + data.Length + Written;
                 WriteUShort((ushort)data.Length);
                 if (data.Length == 0)
                 {
                     return;
                 }
                 Write(data);
-                if (_workingSetData.Length != expectedLength)
+                if (Written != expectedLength)
                 {
-                    throw new NetworkConversionException($"Wrote an invalid byte array! Expected: {expectedLength}, Actual: {_workingSetData.Length}");
+                    throw new NetworkConversionException($"Wrote an invalid byte array! Expected: {expectedLength}, Actual: {Written}");
                 }
             }
         }
@@ -225,17 +244,17 @@ namespace SocketNetworking.Shared.Serialization
         {
             lock (_lock)
             {
-                int oldLength = _workingSetData.Length;
-                int expectedLength = sizeof(long) + data.Length + _workingSetData.Length;
+                int oldLength = Written;
+                int expectedLength = sizeof(long) + data.Length + Written;
                 WriteLong(data.LongLength);
                 if (data.Length == 0)
                 {
                     return;
                 }
                 Write(data);
-                if (_workingSetData.Length != expectedLength)
+                if (Written != expectedLength)
                 {
-                    throw new NetworkConversionException($"Wrote an invalid byte array! Expected: {expectedLength}, Actual: {_workingSetData.Length}");
+                    throw new NetworkConversionException($"Wrote an invalid byte array! Expected: {expectedLength}, Actual: {Written}");
                 }
             }
         }
@@ -288,8 +307,7 @@ namespace SocketNetworking.Shared.Serialization
             lock (_lock)
             {
                 byte written = Convert.ToByte(data);
-
-                _workingSetData = _workingSetData.Concat(new byte[] { written }).ToArray();
+                Write(new byte[] { written });
             }
         }
 
@@ -408,10 +426,10 @@ namespace SocketNetworking.Shared.Serialization
             lock (_lock)
             {
                 byte[] bytes = Encoding.UTF32.GetBytes(data);
-                int oldLength = _workingSetData.Length;
+                int oldLength = Written;
                 int expectedLength = bytes.Length + sizeof(ushort);
                 WriteByteArray(bytes);
-                if (oldLength + expectedLength != _workingSetData.Length)
+                if (oldLength + expectedLength != Written)
                 {
                     throw new NetworkConversionException("StringWriter error.");
                 }
