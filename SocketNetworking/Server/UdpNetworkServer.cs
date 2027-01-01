@@ -36,27 +36,27 @@ namespace SocketNetworking.Server
             udpClient.Client.Bind(listener);
             _serverState = ServerState.Ready;
             InvokeServerReady();
-            Task.Run(async () =>
+            while (true)
             {
-                while (true)
+                if (_isShuttingDown)
                 {
-                    if (_isShuttingDown)
+                    break;
+                }
+                if (!ShouldAcceptConnections)
+                {
+                    continue;
+                }
+                if (Clients.Count >= Config.MaximumClients)
+                {
+                    continue;
+                }
+                byte[] receive = udpClient.Receive(ref listener);
+                IPEndPoint remoteIpEndPoint = listener;
+                if (!_udpClients.TryGetValue(remoteIpEndPoint, out UdpNetworkClient client))
+                {
+                    _ = Task.Run(async () =>
                     {
-                        break;
-                    }
-                    if (!ShouldAcceptConnections)
-                    {
-                        continue;
-                    }
-                    if (Clients.Count >= Config.MaximumClients)
-                    {
-                        continue;
-                    }
-                    byte[] receive = udpClient.Receive(ref listener);
-                    IPEndPoint remoteIpEndPoint = listener;
-                    if (!_udpClients.TryGetValue(remoteIpEndPoint, out UdpNetworkClient client))
-                    {
-                        _ = Task.Run(async () =>
+                        try
                         {
                             InitialConnectionDatagram datagram = new InitialConnectionDatagram();
                             ByteReader reader = datagram.Deserialize(receive);
@@ -81,14 +81,18 @@ namespace SocketNetworking.Server
                                     await OnChannelConnected(transport, datagram, identity);
                                     break;
                             }
-                        });
-                    }
-                    else
-                    {
-                        Log.Error($"Receiving traffic from {remoteIpEndPoint} which should be handled by the UDP Transport of that client.");
-                    }
+                        }
+                        catch (Exception ex)
+                        {
+                            Log.Error($"Error when accepting client or stream from {remoteIpEndPoint}: {ex}");
+                        }
+                    });
                 }
-            }).Wait();
+                else
+                {
+                    Log.Error($"Receiving traffic from {remoteIpEndPoint} which should be handled by the UDP Transport of that client.");
+                }
+            }
             Log.GlobalInfo("Shutting down!");
             return;
         }

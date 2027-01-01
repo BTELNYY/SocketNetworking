@@ -208,6 +208,9 @@ namespace SocketNetworking.Shared.Transports
             }
         }
 
+        public override int SendBufferSize { get => UdpClient.Client.SendBufferSize; set => UdpClient.Client.SendBufferSize = value; }
+        public override int ReceiveBufferSize { get => UdpClient.Client.ReceiveBufferSize; set => UdpClient.Client.ReceiveBufferSize = value; }
+
         public override Exception Send(byte[] data, IPEndPoint destination)
         {
             try

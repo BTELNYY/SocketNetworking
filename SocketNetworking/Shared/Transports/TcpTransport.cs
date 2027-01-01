@@ -16,7 +16,20 @@ namespace SocketNetworking.Shared.Transports
         /// <summary>
         /// This property is not supported on the <see cref="TcpTransport"/> as there is no buffer to set for the <see cref="NetworkTransport"/>. To modify actual buffer sizes, see <see cref="TcpClient.ReceiveBufferSize"/> and <see cref="TcpClient.SendBufferSize"/>. The <see cref="TcpClient"/> can be found at <see cref="TcpSocketClient"/>.
         /// </summary>
-        public override int BufferSize { get => base.BufferSize; set => base.BufferSize = value; }
+        public int BufferSize { get; set; } = Packet.MaxPacketSize;
+
+        /// <summary>
+        /// Internal Buffer, will be modified
+        /// </summary>
+        public byte[] Buffer { get; protected set; } = new byte[] { };
+
+        /// <summary>
+        /// Forcibly overwrites the <see cref="Buffer"/>
+        /// </summary>
+        public void FlushBuffer()
+        {
+            Buffer = new byte[BufferSize];
+        }
 
         public TcpTransport()
         {
@@ -170,12 +183,12 @@ namespace SocketNetworking.Shared.Transports
             }
         }
 
+        public override int SendBufferSize { get => TcpSocketClient.SendBufferSize; set => TcpSocketClient.SendBufferSize = value; }
+        public override int ReceiveBufferSize { get => TcpSocketClient.ReceiveBufferSize; set => TcpSocketClient.ReceiveBufferSize = value; }
+
         public override Exception Connect(string hostname, int port)
         {
-            if (TcpSocketClient == null)
-            {
-                TcpSocketClient = new TcpClient();
-            }
+            TcpSocketClient ??= new TcpClient();
             try
             {
                 TcpSocketClient.Connect(hostname, port);

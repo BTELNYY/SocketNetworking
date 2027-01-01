@@ -109,49 +109,59 @@ namespace SocketNetworking.Server
                     {
                         Log.Debug($"New socket connected! " + socket.Client.RemoteEndPoint);
                     }
-                    InitialConnectionDatagram datagram = new InitialConnectionDatagram();
-                    byte[] buff = new byte[datagram.GetLength()];
-#if NET8_0_OR_GREATER
-                    await socket.GetStream().ReadAsync(buff.AsMemory(0, datagram.GetLength()));
-#endif
-#if !NET8_0_OR_GREATER
-                    await socket.GetStream().ReadAsync(buff, 0, buff.Length);
-#endif
-                    ByteReader reader = datagram.Deserialize(buff);
                     TcpTransport tcpTransport = new TcpTransport(socket);
-                    switch (datagram.ConnectionMode)
+                    _ = Task.Run(async () =>
                     {
-                        case InitialConnectionDatagram.Mode.Client:
-                            IPEndPoint remoteIpEndPoint = socket.Client.RemoteEndPoint as IPEndPoint;
-                            MixedNetworkClient client = (MixedNetworkClient)Activator.CreateInstance(ClientType);
-                            lock (_counterLock)
-                            {
-                                counter++;
-                                Log.Info($"Connecting client {counter} from {remoteIpEndPoint.Address}:{remoteIpEndPoint.Port} on TCP.");
-                                client.InitRemoteClient(counter, tcpTransport);
-                            }
-                            await OnClientConnected(client, x =>
-                            {
-                                if (_awaitingUDPConnection.Contains(x))
-                                {
-                                    x.Disconnect("Failed to establish a UDP connection in time.");
-                                }
-                            });
-                            _awaitingUDPConnection.Add(client);
-                            break;
-                        case InitialConnectionDatagram.Mode.Channel:
-                            ChannelIdentity identity = new ChannelIdentity();
-                            byte[] channelIdent = new byte[identity.GetLength()];
+                        try
+                        {
+                            InitialConnectionDatagram datagram = new InitialConnectionDatagram();
+                            byte[] buff = new byte[datagram.GetLength()];
 #if NET8_0_OR_GREATER
-                            await socket.GetStream().ReadAsync(channelIdent.AsMemory(0, identity.GetLength()));
+                            await socket.GetStream().ReadAsync(buff.AsMemory(0, datagram.GetLength()));
 #endif
 #if !NET8_0_OR_GREATER
-                            await socket.GetStream().ReadAsync(channelIdent, 0, channelIdent.Length);
+                            await socket.GetStream().ReadAsync(buff, 0, buff.Length);
 #endif
-                            identity.Deserialize(channelIdent);
-                            await OnChannelConnected(tcpTransport, datagram, identity);
-                            break;
-                    }
+                            ByteReader reader = datagram.Deserialize(buff);
+                            switch (datagram.ConnectionMode)
+                            {
+                                case InitialConnectionDatagram.Mode.Client:
+                                    IPEndPoint remoteIpEndPoint = socket.Client.RemoteEndPoint as IPEndPoint;
+                                    MixedNetworkClient client = (MixedNetworkClient)Activator.CreateInstance(ClientType);
+                                    lock (_counterLock)
+                                    {
+                                        counter++;
+                                        Log.Info($"Connecting client {counter} from {remoteIpEndPoint.Address}:{remoteIpEndPoint.Port} on TCP.");
+                                        client.InitRemoteClient(counter, tcpTransport);
+                                    }
+                                    await OnClientConnected(client, x =>
+                                    {
+                                        if (_awaitingUDPConnection.Contains(x))
+                                        {
+                                            x.Disconnect("Failed to establish a UDP connection in time.");
+                                        }
+                                    });
+                                    _awaitingUDPConnection.Add(client);
+                                    break;
+                                case InitialConnectionDatagram.Mode.Channel:
+                                    ChannelIdentity identity = new ChannelIdentity();
+                                    byte[] channelIdent = new byte[identity.GetLength()];
+#if NET8_0_OR_GREATER
+                                    await socket.GetStream().ReadAsync(channelIdent.AsMemory(0, identity.GetLength()));
+#endif
+#if !NET8_0_OR_GREATER
+                                await socket.GetStream().ReadAsync(channelIdent, 0, channelIdent.Length);
+#endif
+                                    identity.Deserialize(channelIdent);
+                                    await OnChannelConnected(tcpTransport, datagram, identity);
+                                    break;
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            Log.Error($"Error when connecting {tcpTransport.Peer}: {ex}");
+                        }
+                    });
                 }
             }).Wait();
             Log.Info("Shutting down!");

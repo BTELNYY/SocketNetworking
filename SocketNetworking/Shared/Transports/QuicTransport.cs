@@ -55,6 +55,9 @@ namespace SocketNetworking.Shared.Transports
             }
         }
 
+        public override int SendBufferSize { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override int ReceiveBufferSize { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
         public override void Close()
         {
             CloseAsync().Wait();
@@ -110,8 +113,8 @@ namespace SocketNetworking.Shared.Transports
                         new SslApplicationProtocol(QuicClient.ClientConfiguration.Protocol)
                     ],
                     TargetHost = hostname,
-                    RemoteCertificateValidationCallback = RemoteCertificateValidationCallback
-                }
+                    RemoteCertificateValidationCallback = RemoteCertificateValidationCallback,
+                },
             };
             clientConnectionOptions = QuicClient.InvokePreConnect(clientConnectionOptions);
             try

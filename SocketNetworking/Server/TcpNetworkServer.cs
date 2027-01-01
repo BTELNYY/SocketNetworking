@@ -79,45 +79,47 @@ namespace SocketNetworking.Server
                     _ = Task.Run(async () =>
                     {
                         TcpTransport tcpTransport = new TcpTransport(socket);
-                        if (!(socket.Client.RemoteEndPoint is IPEndPoint remoteIpEndPoint))
+                        try
                         {
-                            Log.Error("Remote Endpoint is null, this shouldn't happen!");
-                            tcpTransport.Close();
-                            return;
+                            IPEndPoint remoteIpEndPoint = socket.Client.RemoteEndPoint as IPEndPoint;
+                            InitialConnectionDatagram datagram = new InitialConnectionDatagram();
+                            byte[] buff = new byte[datagram.GetLength()];
+#if NET8_0_OR_GREATER
+                            await socket.GetStream().ReadAsync(buff.AsMemory(0, datagram.GetLength()));
+#endif
+#if !NET8_0_OR_GREATER
+                            await socket.GetStream().ReadAsync(buff, 0, buff.Length);
+#endif
+                            ByteReader reader = datagram.Deserialize(buff);
+                            switch (datagram.ConnectionMode)
+                            {
+                                case InitialConnectionDatagram.Mode.Client:
+                                    TcpNetworkClient client = (TcpNetworkClient)Activator.CreateInstance(ClientType);
+                                    lock (_counterLock)
+                                    {
+                                        counter++;
+                                        Log.Info($"Connecting client {counter} from {remoteIpEndPoint.Address}:{remoteIpEndPoint.Port}");
+                                        client.InitRemoteClient(counter, tcpTransport);
+                                    }
+                                    await OnClientConnected(client);
+                                    break;
+                                case InitialConnectionDatagram.Mode.Channel:
+                                    ChannelIdentity identity = new ChannelIdentity();
+                                    byte[] channelIdent = new byte[identity.GetLength()];
+#if NET8_0_OR_GREATER
+                                    await socket.GetStream().ReadAsync(channelIdent.AsMemory(0, identity.GetLength()));
+#endif
+#if !NET8_0_OR_GREATER
+                                    await socket.GetStream().ReadAsync(channelIdent, 0, channelIdent.Length);
+#endif
+                                    identity.Deserialize(channelIdent);
+                                    await OnChannelConnected(tcpTransport, datagram, identity);
+                                    break;
+                            }
                         }
-                        InitialConnectionDatagram datagram = new InitialConnectionDatagram();
-                        byte[] buff = new byte[datagram.GetLength()];
-#if NET8_0_OR_GREATER
-                        await socket.GetStream().ReadAsync(buff.AsMemory(0, datagram.GetLength()));
-#endif
-#if !NET8_0_OR_GREATER
-                        await socket.GetStream().ReadAsync(buff, 0, buff.Length);
-#endif
-                        ByteReader reader = datagram.Deserialize(buff);
-                        switch (datagram.ConnectionMode)
+                        catch (Exception ex)
                         {
-                            case InitialConnectionDatagram.Mode.Client:
-                                TcpNetworkClient client = (TcpNetworkClient)Activator.CreateInstance(ClientType);
-                                lock (_counterLock)
-                                {
-                                    counter++;
-                                    Log.Info($"Connecting client {counter} from {remoteIpEndPoint.Address}:{remoteIpEndPoint.Port}");
-                                    client.InitRemoteClient(counter, tcpTransport);
-                                }
-                                await OnClientConnected(client);
-                                break;
-                            case InitialConnectionDatagram.Mode.Channel:
-                                ChannelIdentity identity = new ChannelIdentity();
-                                byte[] channelIdent = new byte[identity.GetLength()];
-#if NET8_0_OR_GREATER
-                                await socket.GetStream().ReadAsync(channelIdent.AsMemory(0, identity.GetLength()));
-#endif
-#if !NET8_0_OR_GREATER
-                                await socket.GetStream().ReadAsync(channelIdent, 0, channelIdent.Length);
-#endif
-                                identity.Deserialize(channelIdent);
-                                await OnChannelConnected(tcpTransport, datagram, identity);
-                                break;
+                            Log.Error($"Error when connecting {tcpTransport.Peer}: {ex}");
                         }
                     });
                 }

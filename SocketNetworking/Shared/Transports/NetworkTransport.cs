@@ -12,25 +12,20 @@ namespace SocketNetworking.Shared.Transports
     /// </summary>
     public abstract class NetworkTransport
     {
-        public NetworkTransport()
-        {
-            Buffer = new byte[BufferSize];
-        }
-
         /// <summary>
         /// The <see cref="NetworkClient"/> which owns this <see cref="NetworkTransport"/>.
         /// </summary>
         public NetworkClient Client { get; set; }
 
         /// <summary>
-        /// Size of the buffer
+        /// Controls the size of the underlying network send buffer.
         /// </summary>
-        public virtual int BufferSize { get; set; } = Packet.MaxPacketSize;
+        public abstract int SendBufferSize { get; set; }
 
         /// <summary>
-        /// Internal Buffer, will be modified
+        /// Controls the size of the underlying network receive buffer.
         /// </summary>
-        public byte[] Buffer { get; protected set; } = new byte[] { };
+        public abstract int ReceiveBufferSize { get; set; }
 
         /// <summary>
         /// Is there anything to read from the Network interface?
@@ -41,14 +36,6 @@ namespace SocketNetworking.Shared.Transports
         /// How much data is there to read from the network interface?
         /// </summary>
         public abstract int DataAmountAvailable { get; }
-
-        /// <summary>
-        /// Forcibly overwrites the <see cref="Buffer"/>
-        /// </summary>
-        public void FlushBuffer()
-        {
-            Buffer = new byte[BufferSize];
-        }
 
         /// <summary>
         /// What <see cref="IPEndPoint"/> am I connected to?
