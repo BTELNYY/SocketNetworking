@@ -111,7 +111,7 @@ namespace SocketNetworking.Shared.Transports
 
         public UdpClient UdpClient { get; set; } = new UdpClient();
 
-        private List<IPAddress> _multiCastGroups = new List<IPAddress>();
+        private readonly List<IPAddress> _multiCastGroups = new List<IPAddress>();
 
         private bool _hasConnected = false;
 
@@ -168,7 +168,7 @@ namespace SocketNetworking.Shared.Transports
         {
             try
             {
-                byte[] read = new byte[] { };
+                byte[] read = Array.Empty<byte>();
                 IPEndPoint peer;
                 if (AllowBroadcast)
                 {

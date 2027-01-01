@@ -76,7 +76,7 @@ namespace SocketNetworking.Shared.Streams
 
         public override void Flush()
         {
-            Transport.FlushBuffer();
+            throw new NotSupportedException();
         }
 
         public override int Read(byte[] buffer, int offset, int count)

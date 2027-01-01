@@ -188,7 +188,10 @@ namespace SocketNetworking.Shared.Transports
 
         public override Exception Connect(string hostname, int port)
         {
-            TcpSocketClient ??= new TcpClient();
+            if (TcpSocketClient == null)
+            {
+                TcpSocketClient = new TcpClient();
+            }
             try
             {
                 TcpSocketClient.Connect(hostname, port);

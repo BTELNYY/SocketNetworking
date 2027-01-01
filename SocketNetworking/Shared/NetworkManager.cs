@@ -877,6 +877,8 @@ namespace SocketNetworking.Shared
 
         #region Network Object Get/Set/Remove
 
+        private static readonly object _networkObjectLock = new object();
+
         /// <summary>
         /// Determines if the given <see cref="INetworkObject"/> is registered.
         /// </summary>
@@ -911,30 +913,33 @@ namespace SocketNetworking.Shared
         /// </returns>
         public static bool AddNetworkObject(INetworkObject networkObject)
         {
-            if (networkObject.NetworkID == 0)
+            lock (_networkObjectLock)
             {
-                networkObject.EnsureNetworkIDIsGiven();
-            }
-            if (_networkObjects.ContainsKey(networkObject))
-            {
-                Log.Error("Tried to add network object that already exists.");
-                return false;
-            }
-            else
-            {
-                networkObject.OnBeforeRegister();
-                NetworkObjectData data = GetNetworkObjectData(networkObject);
-                bool added = _networkObjects.TryAdd(networkObject, data);
-                if (added)
+                if (networkObject.NetworkID == 0)
                 {
-                    SendAddedPulse(networkObject);
-                    networkObject.OnAfterRegister();
+                    networkObject.EnsureNetworkIDIsGiven();
+                }
+                if (_networkObjects.ContainsKey(networkObject))
+                {
+                    Log.Error("Tried to add network object that already exists.");
+                    return false;
                 }
                 else
                 {
-                    Log.Error($"Failed to add {networkObject}!");
+                    networkObject.OnBeforeRegister();
+                    NetworkObjectData data = GetNetworkObjectData(networkObject);
+                    bool added = _networkObjects.TryAdd(networkObject, data);
+                    if (added)
+                    {
+                        SendAddedPulse(networkObject);
+                        networkObject.OnAfterRegister();
+                    }
+                    else
+                    {
+                        Log.Error($"Failed to add {networkObject}!");
+                    }
+                    return added;
                 }
-                return added;
             }
         }
 
@@ -986,16 +991,19 @@ namespace SocketNetworking.Shared
         /// </returns>
         public static bool RemoveNetworkObject(INetworkObject networkObject)
         {
-            bool removed = _networkObjects.TryRemove(networkObject, out NetworkObjectData _);
-            if (removed)
+            lock (_networkObjectLock)
             {
-                SendRemovedPulse(networkObject);
+                bool removed = _networkObjects.TryRemove(networkObject, out NetworkObjectData _);
+                if (removed)
+                {
+                    SendRemovedPulse(networkObject);
+                }
+                else
+                {
+                    Log.Error($"Failed to remove {networkObject}! Does it exist?");
+                }
+                return removed;
             }
-            else
-            {
-                Log.Error($"Failed to remove {networkObject}! Does it exist?");
-            }
-            return removed;
         }
 
         /// <summary>

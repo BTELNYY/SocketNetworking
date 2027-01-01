@@ -150,7 +150,7 @@ namespace SocketNetworking.Server
                                     await socket.GetStream().ReadAsync(channelIdent.AsMemory(0, identity.GetLength()));
 #endif
 #if !NET8_0_OR_GREATER
-                                await socket.GetStream().ReadAsync(channelIdent, 0, channelIdent.Length);
+                                    await socket.GetStream().ReadAsync(channelIdent, 0, channelIdent.Length);
 #endif
                                     identity.Deserialize(channelIdent);
                                     await OnChannelConnected(tcpTransport, datagram, identity);
