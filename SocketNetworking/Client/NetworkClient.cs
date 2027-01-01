@@ -2882,6 +2882,8 @@ namespace SocketNetworking.Client
 
         #region Channels
 
+        public event EventHandler<ChannelOpenRequest> OnChannelOpen;
+
         /// <summary>
         /// Called when a <see cref="NetworkChannel"/> has been opened and is ready to use.
         /// </summary>
@@ -2895,7 +2897,7 @@ namespace SocketNetworking.Client
         /// <summary>
         /// Called when a <see cref="NetworkChannel"/> fails to be opened.
         /// </summary>
-        public event Action ChannelOpenFailed;
+        public event Action<string> ChannelOpenFailed;
 
         private readonly List<int> _expectingChannels = new List<int>();
 
@@ -2926,7 +2928,7 @@ namespace SocketNetworking.Client
                     await Task.Delay(1000 * 3);
                     if (counter == _channelCounter)
                     {
-                        ChannelOpenFailed?.Invoke();
+                        ChannelOpenFailed?.Invoke("Unknown");
                     }
                 });
             }
@@ -2936,11 +2938,11 @@ namespace SocketNetworking.Client
                 {
                     int passkey = BitConverter.ToInt32(Utils.GenerateRandomBytes(sizeof(int)), 0);
                     NetworkTransport transport = (NetworkTransport)Activator.CreateInstance(Transport.GetType());
-                    bool serverExpecting = NetworkInvokeBlockingOnClient<bool>((Func<NetworkHandle, int, bool>)RpcExpectConnectionWithPasskey, 5000, passkey);
-                    if (!serverExpecting)
+                    string serverExpecting = NetworkInvokeBlockingOnClient<string>((Func<NetworkHandle, int, ChannelFlags, string>)RpcExpectConnectionWithPasskey, 5000, passkey, flags);
+                    if (serverExpecting != null)
                     {
-                        Log.Error("Server is not expecting channels right now.");
-                        ChannelOpenFailed?.Invoke();
+                        Log.Error($"Server rejected channel attempt with error: {serverExpecting}");
+                        ChannelOpenFailed?.Invoke(serverExpecting);
                         return;
                     }
                     InitialConnectionDatagram datagram = new InitialConnectionDatagram()
@@ -2952,8 +2954,8 @@ namespace SocketNetworking.Client
                     Exception ex = transport.Connect(ConnectedHostname, ConnectedPort);
                     if (ex != null)
                     {
-                        Log.Error("Failed to connect channel to the server.");
-                        ChannelOpenFailed?.Invoke();
+                        Log.Error($"Failed to connect channel to the server: {ex}");
+                        ChannelOpenFailed?.Invoke(ex.Message);
                         return;
                     }
                     lock (_channelLock)
@@ -2971,7 +2973,7 @@ namespace SocketNetworking.Client
                         if (reply.Item2 != null)
                         {
                             Log.Error("Failed to open transport due to IO Error:\n" + reply.Item2.ToString());
-                            ChannelOpenFailed?.Invoke();
+                            ChannelOpenFailed?.Invoke(reply.Item2.Message);
                             return;
                         }
                         else
@@ -3009,7 +3011,7 @@ namespace SocketNetworking.Client
                 });
             }
 
-            ChannelOpenFailed += () =>
+            ChannelOpenFailed += (str) =>
             {
                 tcs.SetResult(null);
             };
@@ -3135,14 +3137,25 @@ namespace SocketNetworking.Client
         }
 
         [NetworkInvokable(Direction = NetworkDirection.Client)]
-        private bool RpcExpectConnectionWithPasskey(NetworkHandle handle, int passkey)
+        private string RpcExpectConnectionWithPasskey(NetworkHandle handle, int passkey, ChannelFlags flags)
         {
             Log.Info("Client said a channel will be opened.");
+            ChannelOpenRequest request = new ChannelOpenRequest()
+            {
+                ChannelFlags = flags,
+                Client = this,
+            };
+            OnChannelOpen?.Invoke(this, request);
+            if (!request.Accepted)
+            {
+                Log.Info($"Rejected channel with reason: {request.Message}");
+                return request.Message;
+            }
             lock (_expectingChannelLock)
             {
                 _expectingChannels.Add(passkey);
             }
-            return true;
+            return null; ;
         }
 
         #endregion

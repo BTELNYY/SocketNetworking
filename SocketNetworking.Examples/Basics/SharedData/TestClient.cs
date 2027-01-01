@@ -40,6 +40,12 @@ namespace Basic.SharedData
         {
             base.Init();
             ReadyStateChanged += TestClient_ReadyStateChanged;
+            OnChannelOpen += TestClient_OnChannelOpen;
+        }
+
+        private void TestClient_OnChannelOpen(object sender, SocketNetworking.Shared.Events.ChannelOpenRequest e)
+        {
+            e.Accept();
         }
 
         private void TestClient_ReadyStateChanged(bool arg1, bool arg2)

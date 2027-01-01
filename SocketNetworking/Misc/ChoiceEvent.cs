@@ -61,14 +61,14 @@ namespace SocketNetworking.Misc
             Accept();
         }
 
-        string _message = string.Empty;
+        protected string _message = string.Empty;
 
         /// <summary>
         /// Message (if any) set by <see cref="Accept(string)"/> or <see cref="Reject(string)"/>. Default value is <see cref="string.Empty"/>.
         /// </summary>
         public string Message => _message;
 
-        bool _final = false;
+        protected bool _final = false;
 
         /// <summary>
         /// Determines if the <see cref="ChoiceEvent"/> is locked from further modification via <see cref="Accept()"/>, <see cref="Reject()"/> or <see cref="Accepted"/>
@@ -81,7 +81,7 @@ namespace SocketNetworking.Misc
             }
         }
 
-        bool _innerState;
+        protected bool _innerState;
 
         /// <summary>
         /// Determines if the event has been accepted or not.
