@@ -42,13 +42,21 @@ namespace SocketNetworking.Server
             base.StartServer();
         }
 
+        public override void StopServer()
+        {
+            _tcpListener.Stop();
+            base.StopServer();
+        }
+
+        private TcpListener _tcpListener;
+
         private readonly object _counterLock = new object();
 
         protected override void ServerStartThread()
         {
             Log.Info("Server starting...");
-            TcpListener serverSocket = new TcpListener(IPAddress.Parse(Config.BindIP), Config.Port);
-            serverSocket.Start();
+            _tcpListener = new TcpListener(IPAddress.Parse(Config.BindIP), Config.Port);
+            _tcpListener.Start();
             Log.Info("Socket Started.");
             Log.Info($"Listening on {Config.BindIP}:{Config.Port}");
             int counter = 0;
@@ -62,19 +70,25 @@ namespace SocketNetworking.Server
                     {
                         break;
                     }
-                    //if (!serverSocket.Pending())
-                    //{
-                    //    continue;
-                    //}
                     if (!ShouldAcceptConnections)
                     {
                         continue;
                     }
-                    TcpClient socket = await serverSocket.AcceptTcpClientAsync();
+                    TcpClient socket = await _tcpListener.AcceptTcpClientAsync();
                     if (!ShouldAcceptConnections)
                     {
                         socket.Close();
                         continue;
+                    }
+                    if (Clients.Count >= Config.MaximumClients)
+                    {
+                        Log.Info("Rejected a client because the server is full.");
+                        socket.Close();
+                        continue;
+                    }
+                    else
+                    {
+                        Log.Debug($"New socket connected! " + socket.Client.RemoteEndPoint);
                     }
                     _ = Task.Run(async () =>
                     {
@@ -124,7 +138,7 @@ namespace SocketNetworking.Server
                     });
                 }
                 Log.Info("Shutting down!");
-                serverSocket.Stop();
+                _tcpListener.Stop();
             });
         }
     }

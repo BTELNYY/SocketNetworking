@@ -323,6 +323,7 @@ namespace SocketNetworking.Server
                 Log.Error("Server validator error.");
                 return;
             }
+            _asyncCancelToken = new CancellationTokenSource();
             _serverInstance = this;
             _handlers.Capacity = Config.DefaultThreads;
             Log.Info($"Default Threads: {Config.DefaultThreads}");
@@ -477,6 +478,8 @@ namespace SocketNetworking.Server
             return _clients.TryGetValue(id, out NetworkClient client) ? client : null;
         }
 
+        protected CancellationTokenSource _asyncCancelToken = null;
+
         /// <summary>
         /// Stops the server. If the server has already stopped (see <see cref="HasServerStarted"/>), does nothing.
         /// </summary>
@@ -488,7 +491,6 @@ namespace SocketNetworking.Server
                 return;
             }
             ShouldAcceptConnections = false;
-            _isShuttingDown = true;
             List<NetworkClient> _clients = Clients;
             foreach (NetworkClient client in _clients)
             {
@@ -499,9 +501,12 @@ namespace SocketNetworking.Server
                 handler.ClearClients();
             }
             _clients.Clear();
+            _asyncCancelToken.Cancel();
+            _isShuttingDown = true;
 #if NET48
             _serverThread.Abort();
 #endif
+            _serverThread.Join();
             ServerStopped?.Invoke();
         }
 

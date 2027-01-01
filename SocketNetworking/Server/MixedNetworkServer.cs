@@ -45,6 +45,16 @@ namespace SocketNetworking.Server
             }
         }
 
+        public override void StopServer()
+        {
+            _tcpListener.Stop();
+            _udpListener.Close();
+            base.StopServer();
+            UdpReader.Join();
+        }
+
+        private TcpListener _tcpListener;
+
         private readonly object _counterLock = new object();
 
         protected override void ServerStartThread()
@@ -62,10 +72,10 @@ namespace SocketNetworking.Server
                 }
             };
             Log.Info("Server starting...");
-            TcpListener serverSocket = new TcpListener(IPAddress.Parse(Config.BindIP), Config.Port);
+            _tcpListener = new TcpListener(IPAddress.Parse(Config.BindIP), Config.Port);
             try
             {
-                serverSocket.Start();
+                _tcpListener.Start();
             }
             catch (Exception ex)
             {
@@ -92,7 +102,7 @@ namespace SocketNetworking.Server
                     {
                         continue;
                     }
-                    TcpClient socket = await serverSocket.AcceptTcpClientAsync();
+                    TcpClient socket = await _tcpListener.AcceptTcpClientAsync();
                     if (!ShouldAcceptConnections)
                     {
                         socket.Close();
@@ -100,7 +110,6 @@ namespace SocketNetworking.Server
                     }
                     if (Clients.Count >= Config.MaximumClients)
                     {
-                        //Do not accept.
                         Log.Info("Rejected a client because the server is full.");
                         socket.Close();
                         continue;
@@ -165,17 +174,19 @@ namespace SocketNetworking.Server
                 }
             }).Wait();
             Log.Info("Shutting down!");
-            serverSocket.Stop();
+            _tcpListener.Stop();
         }
 
-        void AcceptUDP()
+        private UdpClient _udpListener;
+
+        private void AcceptUDP()
         {
             Log.Info("UDP Server starting...");
             Log.Info($"Listening on {Config.BindIP}:{Config.Port} (UDP)");
             IPEndPoint listener = new IPEndPoint(IPAddress.Parse(Config.BindIP), Config.Port);
-            UdpClient udpClient = new UdpClient();
-            udpClient.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
-            udpClient.Client.Bind(listener);
+            _udpListener = new UdpClient();
+            _udpListener.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+            _udpListener.Client.Bind(listener);
             _serverState = ServerState.Ready;
             while (true)
             {
@@ -191,8 +202,9 @@ namespace SocketNetworking.Server
                 {
                     try
                     {
-                        byte[] recieve = udpClient.Receive(ref listener);
-                        IPEndPoint remoteIpEndPoint = listener;
+                        var data = await _udpListener.ReceiveAsync();
+                        byte[] recieve = data.Buffer;
+                        IPEndPoint remoteIpEndPoint = data.RemoteEndPoint;
                         if (!_udpClients.TryGetValue(remoteIpEndPoint, out MixedNetworkClient d_client))
                         {
                             UdpTransport udpTransport = new UdpTransport();
@@ -265,7 +277,7 @@ namespace SocketNetworking.Server
                 }).Wait();
             }
             Log.Info("Shutting down UDP Server!");
-            udpClient.Dispose();
+            _udpListener.Dispose();
             return;
         }
     }
