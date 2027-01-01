@@ -197,11 +197,6 @@ namespace SocketNetworking.Shared.Transports
                 lock (_readLock)
                 {
                     Buffer = ReceiveInternal();
-                    //Log.GlobalDebug($"READ PACKET: SIZE: {Buffer.Length}, HASH: {Buffer.GetHashSHA1()}");
-                    //if (Buffer.Length > 500)
-                    //{
-                    //    Log.GlobalDebug(Buffer.ByteArrayToString());
-                    //}
                     ReceivedBytes += (ulong)Buffer.Length;
                 }
                 return (Buffer, null, Peer);

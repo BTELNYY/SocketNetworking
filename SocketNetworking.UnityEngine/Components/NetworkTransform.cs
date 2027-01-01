@@ -149,7 +149,6 @@ namespace SocketNetworking.UnityEngine.Components
         [NetworkInvokable(Direction = NetworkDirection.Server, Broadcast = true)]
         private void ClientUpdatePositionsSafe(NetworkHandle handle, Vector3 pos, Vector3 lpos, Quaternion rot, Quaternion lrot, Vector3 scale)
         {
-            //Log.Debug($"Got safe pos update: Pos: {pos}, LPos: {lpos}, Rot: {rot}, LRot: {lrot}, Scale: {scale}");
             position.RawSet(pos, handle.Client);
             localPosition.RawSet(lpos, handle.Client);
             rotation.RawSet(rot, handle.Client);
@@ -262,7 +261,6 @@ namespace SocketNetworking.UnityEngine.Components
                 {
                     return;
                 }
-                //Logger.Debug($"Update Scale: {value}");
                 if (scale == null)
                 {
                     Logger.Debug($"Null scale, {Identity}");
@@ -289,7 +287,6 @@ namespace SocketNetworking.UnityEngine.Components
                 {
                     return;
                 }
-                //Logger.Debug($"Update Position: {value}, {Identity}");
                 if (position == null)
                 {
                     Logger.Debug($"Null position, {Identity}");
@@ -316,7 +313,6 @@ namespace SocketNetworking.UnityEngine.Components
                 {
                     return;
                 }
-                //Logger.Debug($"Update Local Position: {value}, {Identity}");
                 if (localPosition == null)
                 {
                     Logger.Debug($"Null localPosition, {Identity}");
@@ -344,7 +340,6 @@ namespace SocketNetworking.UnityEngine.Components
                 {
                     return;
                 }
-                //Logger.Debug($"Update Rotation: {value}");
                 if (rotation == null)
                 {
                     Logger.Debug($"Null rotation: {Identity}");
@@ -371,7 +366,6 @@ namespace SocketNetworking.UnityEngine.Components
                 {
                     return;
                 }
-                //Logger.Debug($"Update Local Rotation: {value}");
                 if (localRotation == null)
                 {
                     Logger.Debug($"Null localRotation: {Identity}");

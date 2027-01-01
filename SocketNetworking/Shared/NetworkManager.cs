@@ -1218,18 +1218,12 @@ namespace SocketNetworking.Shared
                 Log.Error("Unknown Custom packet. ID: " + cPacket.CustomPacketID);
                 return;
             }
-            //Log.Debug(packetType.Name);
             Packet packet = (Packet)Activator.CreateInstance(packetType);
             ByteReader reader = packet.Deserialize(data);
-            //if (reader.ReadBytes < header.Size)
-            //{
-            //    Log.Warning($"Packet with ID {cPacket.CustomPacketID} was not fully consumed, the header specified a length which was greater then what was read. Actual: {reader.ReadBytes}, Header: {header.Size}");
-            //}
             object changedPacket = Convert.ChangeType(packet, packetType);
             NetworkHandle handle = new NetworkHandle(runningClient, (Packet)changedPacket);
             if (cPacket.NetworkIDTarget == 0)
             {
-                //Log.Debug("Handle Client-Client communication!");
                 MethodInfo[] clientMethods = runningClient.GetType().GetMethods().ToArray();
                 foreach (MethodInfo method in clientMethods)
                 {
@@ -1272,6 +1266,7 @@ namespace SocketNetworking.Shared
             }
             //This may look not very efficient, but you aren't checking EVERY possible object, only the ones which match the TargetID.
             //The other way I could do this is by making a nested dictionary hell hole, but I don't want to do that.
+            // It's not efficient either way, dipshit - btelnyy, 2027
             foreach (INetworkObject netObj in objects)
             {
                 if (!_networkObjects[netObj].Listeners.ContainsKey(packetType) && objects.Count == 1)
@@ -1284,7 +1279,6 @@ namespace SocketNetworking.Shared
                     continue;
                 }
                 List<PacketListenerData> packetListeners = _networkObjects[netObj].Listeners[packetType];
-                //Log.Debug($"Packet listeners for type {netObj.GetType().Name}: {packetListeners.Count}");
                 foreach (PacketListenerData packetListener in packetListeners)
                 {
                     if (packetListener.Attribute.DefinedDirection == NetworkDirection.Any)
@@ -1355,7 +1349,6 @@ namespace SocketNetworking.Shared
                         continue;
                     }
                     object value = ByteConvert.Deserialize(data.Data, out int read);
-                    //Log.Debug($"Set {syncVar.Name} to {value} on {syncVar.OwnerObject}");
                     syncVar.RawSet(value, runner);
                     syncVar.RawSet(data.Mode, runner);
                     syncVar.OwnerObject.OnSyncVarChanged(runner, syncVar);
@@ -2001,7 +1994,6 @@ namespace SocketNetworking.Shared
                     break;
                 }
             }
-            //Log.Debug($"NetworkInvokeOnClient on {methodName} successfully returned and took {stopwatch.ElapsedMilliseconds}ms");
             NetworkInvokationResultPacket resultPacket = networkResultAwaiter.ResultPacket;
             if (resultPacket == null)
             {
@@ -2051,7 +2043,6 @@ namespace SocketNetworking.Shared
                     break;
                 }
             }
-            //Log.Debug($"NetworkInvokeOnClient on {methodName} successfully returned and took {stopwatch.ElapsedMilliseconds}ms");
             NetworkInvokationResultPacket resultPacket = networkResultAwaiter.ResultPacket;
             if (resultPacket == null)
             {
@@ -2110,7 +2101,6 @@ namespace SocketNetworking.Shared
                     break;
                 }
             }
-            //Log.Debug($"NetworkInvokeOnClient on {methodName} successfully returned and took {stopwatch.ElapsedMilliseconds}ms");
             NetworkInvokationResultPacket resultPacket = networkResultAwaiter.ResultPacket;
             if (resultPacket == null)
             {

@@ -120,7 +120,6 @@ namespace SocketNetworking.Shared.SyncVars
             {
                 if (!IsOwner)
                 {
-                    //Log.GlobalWarning($"Tried to set value without ownership. {ToString()}");
                     return;
                 }
                 this.value = value;
@@ -313,7 +312,6 @@ namespace SocketNetworking.Shared.SyncVars
             }
             Changed?.Invoke(this.value);
             _onUpdated?.Invoke(this.value);
-            //Log.GlobalDebug($"Got Value: {this.value}");
         }
 
         public virtual void RawSet(OwnershipMode mode, NetworkClient who)
@@ -323,7 +321,6 @@ namespace SocketNetworking.Shared.SyncVars
 
         public virtual SyncVarData GetData()
         {
-            //Log.GlobalDebug($"Value: {value}");
             SerializedData data = ByteConvert.Serialize(value);
             if (Name == string.Empty)
             {

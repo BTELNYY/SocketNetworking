@@ -595,18 +595,13 @@ namespace SocketNetworking.Client
                 Log.Info("Updating Connection State to: " + value);
                 _connectionState = value;
                 SendImmediate(updatePacket);
-                //Log.Debug("con upd sent.");
-                //Log.Debug("invoke con status updated");
                 ConnectionStateUpdated?.Invoke(value);
-                //Log.Debug("client con status updated invoked");
                 ClientConnectionStateChanged?.Invoke(this);
-                //Log.Debug("send update pulse!");
                 NetworkManager.SendConnectedPulse(this);
                 if (value == ConnectionState.Connected)
                 {
                     Log.Success("Handshake Successful.");
                 }
-                //Log.Debug("Updated connection state.");
             }
         }
 
@@ -624,7 +619,6 @@ namespace SocketNetworking.Client
             protected set
             {
                 _encryptionState = value;
-                //Log.Debug($"Encryption State Updated: {_encryptionState}, As Number: {(int)_encryptionState}");
                 if (value >= EncryptionState.SymmetricalReady)
                 {
                     EncryptionComplete?.Invoke();
@@ -1169,20 +1163,14 @@ namespace SocketNetworking.Client
 #endif
             _packetReaderThread = new Thread(PacketReaderThreadMethod);
             _packetSenderThread = new Thread(PacketSenderThreadMethod);
-            //Log.Debug("Threads Create Done");
             _clientActive = true;
             _shuttingDown = false;
-            //Log.Debug("Threads Start");
             _packetReaderThread.Start();
             _packetSenderThread.Start();
-            //Log.Debug("Threads Start Done");
-            //Log.Debug("Create Queues");
             _toReadPackets = Channel.CreateUnbounded<ReadPacketInfo>();
             _toSendPackets = Channel.CreateUnbounded<Packet>();
-            //Log.Debug("Done Create Queues");
             ClientConnected?.Invoke();
             Clients.Add(this);
-            //Log.Debug("Client started");
         }
 
         #endregion
@@ -1273,26 +1261,22 @@ namespace SocketNetworking.Client
         {
             if (NoPacketHandling)
             {
-                //Log.Debug("No packet handling!");
                 return;
             }
             if (!Transport.IsConnected)
             {
-                //Log.Debug("Transport not connected?");
                 return;
             }
             PreparePacket(ref packet);
             byte[] fullBytes = SerializePacket(packet);
             try
             {
-                //Log.Debug($"Send to {packet.Destination}");
                 Exception ex = Transport.Send(fullBytes, packet.Destination);
                 MirrorSend(fullBytes);
                 if (ex != null)
                 {
                     throw ex;
                 }
-                //Log.Debug("Sent!");
             }
             catch (Exception ex)
             {
@@ -1311,26 +1295,22 @@ namespace SocketNetworking.Client
         {
             if (NoPacketHandling)
             {
-                //Log.Debug("No packet handling!");
                 return;
             }
             if (!Transport.IsConnected)
             {
-                //Log.Debug("Transport not connected?");
                 return;
             }
             PreparePacket(ref packet);
             byte[] fullBytes = SerializePacket(packet);
             try
             {
-                //Log.Debug($"Send to {packet.Destination}");
                 Exception ex = await Transport.SendAsync(fullBytes, packet.Destination);
                 await MirrorSendAsync(fullBytes);
                 if (ex != null)
                 {
                     throw ex;
                 }
-                //Log.Debug("Sent!");
             }
             catch (Exception ex)
             {
@@ -1536,7 +1516,6 @@ namespace SocketNetworking.Client
                 Configuration = ClientConfiguration
             };
             LocalAddHeaders(dataPacket);
-            //Log.Debug(dataPacket.ToString());
             Send(dataPacket);
         }
 
@@ -1591,15 +1570,12 @@ namespace SocketNetworking.Client
             byte[] fullBytes = SerializePacket(packet);
             try
             {
-                //Log.Debug($"Sending packet: {packet.ToString()}");
-                //bytesSent += (ulong)fullBytes.Length;
                 Exception ex = Transport.Send(fullBytes, packet.Destination);
                 MirrorSend(fullBytes);
                 if (ex != null)
                 {
                     throw ex;
                 }
-                //Log.Debug("Packet sent!");
             }
             catch (Exception ex)
             {
@@ -1629,15 +1605,12 @@ namespace SocketNetworking.Client
             byte[] fullBytes = SerializePacket(packet);
             try
             {
-                //Log.Debug($"Sending packet: {packet.ToString()}");
-                //bytesSent += (ulong)fullBytes.Length;
                 Exception ex = await Transport.SendAsync(fullBytes, packet.Destination);
                 await MirrorSendAsync(fullBytes);
                 if (ex != null)
                 {
                     throw ex;
                 }
-                //Log.Debug("Packet sent!");
             }
             catch (Exception ex)
             {
@@ -1666,10 +1639,8 @@ namespace SocketNetworking.Client
             }
             packet.Source = Transport.LocalEndPoint;
             packet.SendTime = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            //Port 0 is not a valid port.
             if (packet.Destination.Port == 0)
             {
-                //Log.Warning("Port 0 is not a valid port fixing...");
                 packet.Destination = Transport.Peer;
             }
             bool validationSuccess = packet.ValidatePacket();
@@ -1689,18 +1660,14 @@ namespace SocketNetworking.Client
             int currentEncryptionState = (int)EncryptionState;
             if (currentEncryptionState >= (int)EncryptionState.SymmetricalReady && !packet.Flags.HasFlag(PacketFlags.NoAES))
             {
-                //Log.Debug("Encrypting using SYMMETRICAL");
                 packet.Flags |= PacketFlags.SymmetricalEncrypted;
             }
             else if (currentEncryptionState >= (int)EncryptionState.AsymmetricalReady && !packet.Flags.HasFlag(PacketFlags.NoRSA))
             {
-                //Log.Debug("Encrypting using ASYMMETRICAL");
                 //packet.Flags = packet.Flags.SetFlag(PacketFlags.AsymmetricalEncrypted, true);
             }
             else
             {
-                //Ensure the packet isn't encrypted if we don't support it.
-                //Log.Debug("Encryption is not supported at this moment, ensuring it isn't flagged as being enabled on this packet.");
                 packet.Flags &= ~PacketFlags.AsymmetricalEncrypted;
                 packet.Flags &= ~PacketFlags.SymmetricalEncrypted;
             }
@@ -1709,29 +1676,22 @@ namespace SocketNetworking.Client
                 Log.Error($"Packet send failed! {packet}");
                 return null;
             }
-            //Log.Debug("Active Flags: " + string.Join(", ", packet.Flags.GetActiveFlags()));
             byte[] packetBytes = packet.Serialize().Data;
             byte[] packetHeaderBytes = packetBytes.Take(PacketHeader.HeaderLength - sizeof(int)).ToArray();
             byte[] packetDataBytes = packetBytes.Skip(PacketHeader.HeaderLength - sizeof(int)).ToArray();
-            //StringBuilder hex = new StringBuilder(packetBytes.Length * 2);
-            //Log.Debug("Raw Serialized Packet: \n" + hex.ToString());
             if (packetDataBytes.Length > 1024 && !packet.Flags.HasFlag(PacketFlags.Compressed))
             {
                 packet.Flags |= PacketFlags.Compressed;
-                //Log.Warning($"Forcing compression, the packet is larger than one kb! ({packetDataBytes.Length})");
                 return SerializePacket(packet);
             }
             if (packet.Flags.HasFlag(PacketFlags.Compressed))
             {
-                //Log.Debug("Compressing the packet.");
                 packetDataBytes = packetDataBytes.Compress();
-                //Log.Debug("New Packet size (after compression): " + packetDataBytes.Length);
             }
             if (packet.Flags.HasFlag(PacketFlags.AsymmetricalEncrypted))
             {
                 if (currentEncryptionState < (int)EncryptionState.AsymmetricalReady)
                 {
-                    //Log.Error("Encryption cannot be done at this point: Not ready.");
                     return null;
                 }
                 if (packetDataBytes.Length > NetworkEncryption.MaxBytesForAsymmetricalEncryption)
@@ -1742,7 +1702,6 @@ namespace SocketNetworking.Client
                 }
                 else
                 {
-                    //Log.Debug("Encrypting Packet: Asymmetrical");
                     packetDataBytes = EncryptionManager.Encrypt(packetDataBytes, false);
                 }
             }
@@ -1753,7 +1712,6 @@ namespace SocketNetworking.Client
                     Log.Error("Encryption cannot be done at this point: Not ready.");
                     return null;
                 }
-                //Log.Debug("Encrypting Packet: Symmetrical");
                 packetDataBytes = EncryptionManager.Encrypt(packetDataBytes);
                 if (packetDataBytes.Length == 0)
                 {
@@ -1763,12 +1721,10 @@ namespace SocketNetworking.Client
             }
             ByteWriter writer = new ByteWriter();
             byte[] packetFull = packetHeaderBytes.Concat(packetDataBytes).ToArray();
-            //Log.Debug($"Packet Size: Full (Raw): {packetBytes.Length}, Full (Processed): {packetFull.Length}. With Header Size: {packetFull.Length + 4}");
             writer.WriteInt(packetFull.Length);
             writer.Write(packetFull);
             int written = (int)writer.Length;
             packet.Size = written;
-            //Log.Debug($"Send Packet: {packet}");
             if (written != (packetFull.Length + sizeof(int)))
             {
                 Log.Error($"Trying to send corrupted size! {packet}");
@@ -1780,7 +1736,6 @@ namespace SocketNetworking.Client
                 Log.Error("Packet too large!");
                 return null;
             }
-            //Log.Debug($"Send packet: Full Size: {fullPacket.Length}, Hash: {fullPacket.GetHashSHA1()}");
             return fullPacket;
         }
 
@@ -1924,13 +1879,7 @@ namespace SocketNetworking.Client
         /// <param name="endpoint"></param>
         protected virtual void Deserialize(byte[] fullPacket, IPEndPoint endpoint)
         {
-            //Log.Debug($"Read packet: Full Size: {fullPacket.Length}, Hash: {fullPacket.GetHashSHA1()}");
-            //StringBuilder hex = new StringBuilder(fullPacket.Length * 2);
-            //Log.Debug(hex.ToString());
             PacketHeader header = Packet.ReadPacketHeader(fullPacket);
-            //Log.Debug($"Read packet: Full Size: {fullPacket.Length}, Header: {header}");
-            //Log.Debug("Active Flags: " + string.Join(", ", header.Flags.GetActiveFlags()));
-            //Log.Debug($"Inbound Packet Info, Size Of Full Packet: {header.Size}, Type: {header.Type}, Target: {header.NetworkIDTarget}, CustomPacketID: {header.CustomPacketID}");
             byte[] rawPacket = fullPacket;
             if (header.Size + sizeof(int) != fullPacket.Length)
             {
@@ -1941,20 +1890,16 @@ namespace SocketNetworking.Client
             int currentEncryptionState = (int)EncryptionState;
             if (header.Flags.HasFlag(PacketFlags.SymmetricalEncrypted))
             {
-                //Log.Debug("Trying to decrypt a packet using SYMMETRICAL encryption!");
                 if (currentEncryptionState < (int)EncryptionState.SymmetricalReady)
                 {
-                    //Log.Error("Encryption cannot be done at this point: Not ready.");
                     return;
                 }
                 packetDataBytes = EncryptionManager.Decrypt(packetDataBytes);
             }
             if (header.Flags.HasFlag(PacketFlags.AsymmetricalEncrypted))
             {
-                //Log.Debug("Trying to decrypt a packet using ASYMMETRICAL encryption!");
                 if (currentEncryptionState < (int)EncryptionState.AsymmetricalReady)
                 {
-                    //Log.Error("Encryption cannot be done at this point: Not ready.");
                     return;
                 }
                 packetDataBytes = EncryptionManager.Decrypt(packetDataBytes, false);
@@ -1967,12 +1912,8 @@ namespace SocketNetworking.Client
             {
                 Log.Warning($"Header provided size is less then the actual packet length! Header: {header.Size}, Actual Packet Size: {fullPacket.Length - sizeof(int)}");
             }
-            //Log.Debug($"(RECEIVE) Header Bytes: {headerBytes.Length}, Body: {packetBytes.Length.ToString()}");
             fullPacket = packetHeaderBytes.Concat(packetDataBytes).ToArray();
-            //StringBuilder hex1 = new StringBuilder(fullPacket.Length * 2);
-            //Log.Debug("Raw Deserialized Packet: \n" + hex1.ToString());
             PacketRead?.Invoke(header, fullPacket);
-            //Log.Debug($"Read Packet success: {header.ToString()}");
             if (ManualPacketHandle)
             {
                 ReadPacketInfo packetInfo = new ReadPacketInfo()
@@ -2172,13 +2113,11 @@ namespace SocketNetworking.Client
                 case PacketType.NetworkInvocationResult:
                     NetworkInvokationResultPacket networkInvocationResultPacket = new NetworkInvokationResultPacket();
                     networkInvocationResultPacket.Deserialize(data);
-                    //Log.Debug($"NetworkInvocationResult: CallbackID: {networkInvocationResultPacket.CallbackID}, Success?: {networkInvocationResultPacket.Success}, Error Message: {networkInvocationResultPacket.ErrorMessage}");
                     NetworkManager.NetworkInvokeInternal(networkInvocationResultPacket, this);
                     break;
                 case PacketType.Encryption:
                     EncryptionPacket encryptionPacket = new EncryptionPacket();
                     encryptionPacket.Deserialize(data);
-                    //Log.Info($"Encryption request! Function {encryptionPacket.EncryptionFunction}");
                     switch (encryptionPacket.EncryptionFunction)
                     {
                         case EncryptionFunction.None:
@@ -2191,7 +2130,6 @@ namespace SocketNetworking.Client
                             };
                             Send(gotYourPublicKey);
                             EncryptionState = EncryptionState.AsymmetricalReady;
-                            //Log.Info($"Got Asymmetrical Encryption Key, ID: {ClientID}");
                             EncryptionPacket sendSymKey = new EncryptionPacket
                             {
                                 EncryptionFunction = EncryptionFunction.SymmetricalKeySend,
@@ -2204,11 +2142,9 @@ namespace SocketNetworking.Client
                             Disconnect("Illegal encryption handshake: Cannot send own symmetry key, wait for server.");
                             break;
                         case EncryptionFunction.AsymmetricalKeyReceive:
-                            ////Log.Info($"Client Got Asymmetrical Encryption Key, ID: {ClientID}");
                             break;
                         case EncryptionFunction.SymmetricalKeyReceive:
                             EncryptionState = EncryptionState.SymmetricalReady;
-                            ////Log.Info($"Client Got Symmetrical Encryption Key, ID: {ClientID}");
                             EncryptionPacket updateEncryptionStateFinal = new EncryptionPacket
                             {
                                 EncryptionFunction = EncryptionFunction.UpdateEncryptionStatus,
@@ -2431,7 +2367,6 @@ namespace SocketNetworking.Client
                 case PacketType.NetworkInvocation:
                     NetworkInvocationPacket networkInvocationPacket = new NetworkInvocationPacket();
                     networkInvocationPacket.Deserialize(data);
-                    //Log.Debug($"Network Invocation: ObjectID: {networkInvocationPacket.NetworkObjectTarget}, Method: {networkInvocationPacket.MethodName}, Arguments Count: {networkInvocationPacket.Arguments.Count}");
                     try
                     {
                         NetworkManager.NetworkInvokeInternal(networkInvocationPacket, this);
@@ -2453,14 +2388,12 @@ namespace SocketNetworking.Client
                 case PacketType.NetworkInvocationResult:
                     NetworkInvokationResultPacket networkInvocationResultPacket = new NetworkInvokationResultPacket();
                     networkInvocationResultPacket.Deserialize(data);
-                    //Log.Debug($"NetworkInvocationResult: CallbackID: {networkInvocationResultPacket.CallbackID}, Success?: {networkInvocationResultPacket.Success}, Error Message: {networkInvocationResultPacket.ErrorMessage}");
                     NetworkManager.NetworkInvokeInternal(networkInvocationResultPacket, this);
                     break;
                 case PacketType.Encryption:
                     EncryptionPacket encryptionPacket = new EncryptionPacket();
                     encryptionPacket.Deserialize(data);
                     EncryptionPacket encryptionReceive = new EncryptionPacket();
-                    //Log.Info($"Encryption request! Function {encryptionPacket.EncryptionFunction}");
                     switch (encryptionPacket.EncryptionFunction)
                     {
                         case EncryptionFunction.None:
@@ -2471,7 +2404,6 @@ namespace SocketNetworking.Client
                             {
                                 EncryptionFunction = EncryptionFunction.AsymmetricalKeyReceive
                             };
-                            ////Log.Info("Got Servers Public key, Sending mine.");
                             Send(gotYourPublicKey);
                             EncryptionState = EncryptionState.AsymmetricalReady;
                             encryptionReceive.PublicKey = EncryptionManager.MyPublicKey;
@@ -2479,7 +2411,6 @@ namespace SocketNetworking.Client
                             Send(encryptionReceive);
                             break;
                         case EncryptionFunction.SymmetricalKeySend:
-                            ////Log.Info($"Got servers symmetrical key.");
                             EncryptionManager.SharedAesKey = new Tuple<byte[], byte[]>(encryptionPacket.SymKey, encryptionPacket.SymIV);
                             EncryptionPacket gotYourSymmetricalKey = new EncryptionPacket
                             {
@@ -2490,13 +2421,10 @@ namespace SocketNetworking.Client
                             break;
                         case EncryptionFunction.AsymmetricalKeyReceive:
                             EncryptionState = EncryptionState.AsymmetricalReady;
-                            //Log.Info("Server got my Asymmetrical key.");
                             break;
                         case EncryptionFunction.SymmetricalKeyReceive:
-                            //Log.Error("Server should not be receiving my symmetrical key!");
                             break;
                         case EncryptionFunction.UpdateEncryptionStatus:
-                            ////Log.Info($"Server updated my encryption state: {encryptionPacket.State.ToString()}");
                             EncryptionState = encryptionPacket.State;
                             if (encryptionPacket.State == EncryptionState.Encrypted)
                             {
@@ -2562,7 +2490,6 @@ namespace SocketNetworking.Client
         public void ReadNext()
         {
             RawReader();
-            //Log.Debug("Reader ran");
         }
 
         public async Task ReadNextAsync()
@@ -2576,7 +2503,6 @@ namespace SocketNetworking.Client
         internal void WriteNext()
         {
             RawWriter();
-            //Log.Debug("Writer ran");
         }
 
         /// <summary>

@@ -101,7 +101,6 @@ namespace SocketNetworking.UnityEngine
             }
             else
             {
-                //Log.Warning($"{obj.name} does not have an NetworkAnimator.");
                 return obj.GetComponent<NetworkAnimator>();
             }
         }
@@ -114,7 +113,6 @@ namespace SocketNetworking.UnityEngine
             }
             else
             {
-                //Log.Warning($"{obj.name} does not have an NetworkTransform.");
                 return obj.GetComponent<NetworkTransform>();
             }
         }

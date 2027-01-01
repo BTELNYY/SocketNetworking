@@ -260,12 +260,10 @@ namespace SocketNetworking.Shared.Serialization
                 int length = ReadUShort();
                 if (length == 0)
                 {
-                    //Log.GlobalDebug($"Read empty byte array.");
                     return new byte[0];
                 }
                 if (length > DataLength)
                 {
-                    //Log.GlobalWarning($"Read a byte array with a broken size. Read: {length}, Actual: {_workingSetData.Length}");
                     length = Math.Min(length, DataLength);
                 }
                 return Read(length);
@@ -283,12 +281,10 @@ namespace SocketNetworking.Shared.Serialization
                 long length = ReadLong();
                 if (length == 0)
                 {
-                    //Log.GlobalDebug($"Read empty byte array.");
                     return new byte[0];
                 }
                 if (length > DataLength)
                 {
-                    //Log.GlobalWarning($"Read a byte array with a broken size. Read: {length}, Actual: {_workingSetData.Length}");
                     length = Math.Min(length, DataLength);
                 }
                 return Read(length);
@@ -542,7 +538,6 @@ namespace SocketNetworking.Shared.Serialization
                 }
                 List<char> cChars = Encoding.UTF32.GetChars(stringBuff).ToList();
                 string result = new string(cChars.ToArray());
-                //Log.GlobalDebug(result);
                 return result;
             }
         }

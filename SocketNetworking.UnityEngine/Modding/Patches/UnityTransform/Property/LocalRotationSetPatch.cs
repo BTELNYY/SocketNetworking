@@ -29,7 +29,6 @@ namespace SocketNetworking.UnityEngine.Modding.Patches.UnityTransform.Property
             }
             if (!transform.Enabled)
             {
-                //Log.GlobalWarning($"NetworkTransform is not enabled! Identity: {transform.Identity}");
                 return;
             }
             transform.NetworkLocalRotation = __0;

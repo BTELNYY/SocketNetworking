@@ -102,7 +102,6 @@ namespace SocketNetworking.Client
             }
             if (_toSendPackets.Reader.Count == 0)
             {
-                //Log.Debug("Nothing to send.");
                 return;
             }
             Packet packet = _toSendPackets.Reader.ReadAsync().Result;
@@ -146,7 +145,6 @@ namespace SocketNetworking.Client
                 {
                     throw ex;
                 }
-                //Log.Debug("Packet sent! " + packet.ToString());
             }
             catch (Exception ex)
             {
@@ -208,7 +206,6 @@ namespace SocketNetworking.Client
                 {
                     throw ex;
                 }
-                //Log.Debug("Packet sent! " + packet.ToString());
             }
             catch (Exception ex)
             {

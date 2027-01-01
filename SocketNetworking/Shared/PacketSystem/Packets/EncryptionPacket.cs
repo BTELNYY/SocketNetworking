@@ -41,7 +41,6 @@ namespace SocketNetworking.Shared.PacketSystem.Packets
             {
                 case EncryptionFunction.AsymmetricalKeySend:
                     writer.WriteString(PublicKey);
-                    //Log.GlobalDebug("Wrote Key: " + PublicKey);
                     break;
                 case EncryptionFunction.SymmetricalKeySend:
                     writer.WriteByteArray(SymIV);
@@ -53,7 +52,6 @@ namespace SocketNetworking.Shared.PacketSystem.Packets
                 default:
                     break;
             }
-            //Log.GlobalDebug("Wrote: " + string.Join("-", writer.Data));
             return writer;
         }
 
@@ -65,7 +63,6 @@ namespace SocketNetworking.Shared.PacketSystem.Packets
             {
                 case EncryptionFunction.AsymmetricalKeySend:
                     PublicKey = reader.ReadString();
-                    //Log.GlobalDebug("Read Key: " + PublicKey);
                     break;
                 case EncryptionFunction.SymmetricalKeySend:
                     SymIV = reader.ReadByteArray();
@@ -77,7 +74,6 @@ namespace SocketNetworking.Shared.PacketSystem.Packets
                 default:
                     break;
             }
-            //Log.GlobalDebug("Read: " + string.Join("-", reader.RawData));
             return reader;
         }
     }

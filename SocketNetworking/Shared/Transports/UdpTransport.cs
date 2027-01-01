@@ -173,16 +173,13 @@ namespace SocketNetworking.Shared.Transports
                 if (AllowBroadcast)
                 {
                     peer = BroadcastEndpoint;
-                    //Log.GlobalDebug("Waiting for BroadcastEndpoint");
                     read = UdpClient.Receive(ref peer);
                 }
                 else
                 {
                     peer = Peer;
-                    //Log.GlobalDebug($"Waiting for RemoteEndPoint. EndPoint: ${peer.Address}:{peer.Port}");
                     read = UdpClient.Receive(ref peer);
                 }
-                //Log.GlobalDebug(read.Length.ToString() + " ClientMode");
                 ReceivedBytes += (ulong)read.Length;
                 return (read, null, peer);
             }
@@ -232,7 +229,6 @@ namespace SocketNetworking.Shared.Transports
                 }
                 int sent = UdpClient.Send(data, data.Length, destination);
                 SentBytes += (ulong)sent;
-                //Log.GlobalDebug("Bytes Sent: " + sent);
                 return null;
             }
             catch (Exception ex)
@@ -286,7 +282,6 @@ namespace SocketNetworking.Shared.Transports
                 }
                 int sent = await UdpClient.SendAsync(data, data.Length, destination);
                 SentBytes += (ulong)sent;
-                //Log.GlobalDebug("Bytes Sent: " + sent);
                 return null;
             }
             catch (Exception e)
@@ -319,7 +314,6 @@ namespace SocketNetworking.Shared.Transports
                 if (AllowBroadcast)
                 {
                     peer = BroadcastEndpoint;
-                    //Log.GlobalDebug("Waiting for BroadcastEndpoint");
                     result = await UdpClient.ReceiveAsync();
                     read = result.Buffer;
                     peer = result.RemoteEndPoint;
@@ -327,13 +321,11 @@ namespace SocketNetworking.Shared.Transports
                 else
                 {
                     peer = Peer;
-                    //Log.GlobalDebug($"Waiting for RemoteEndPoint. EndPoint: ${peer.Address}:{peer.Port}");
                     result = await UdpClient.ReceiveAsync();
                     read = result.Buffer;
                     peer = result.RemoteEndPoint;
                 }
                 ReceivedBytes += (ulong)read.Length;
-                //Log.GlobalDebug(read.Length.ToString() + " ClientMode");
                 return (read, null, peer);
             }
             catch (Exception ex)
