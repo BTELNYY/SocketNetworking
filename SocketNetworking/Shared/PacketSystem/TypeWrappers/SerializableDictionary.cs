@@ -131,7 +131,7 @@ namespace SocketNetworking.Shared.PacketSystem.TypeWrappers
 
         public int GetLength()
         {
-            int counter = 4;
+            int counter = sizeof(int);
             counter += keys.GetLength();
             counter += values.GetLength();
             return counter;

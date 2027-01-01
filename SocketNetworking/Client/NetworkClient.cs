@@ -1711,8 +1711,8 @@ namespace SocketNetworking.Client
             }
             //Log.Debug("Active Flags: " + string.Join(", ", packet.Flags.GetActiveFlags()));
             byte[] packetBytes = packet.Serialize().Data;
-            byte[] packetHeaderBytes = packetBytes.Take(PacketHeader.HeaderLength - 4).ToArray();
-            byte[] packetDataBytes = packetBytes.Skip(PacketHeader.HeaderLength - 4).ToArray();
+            byte[] packetHeaderBytes = packetBytes.Take(PacketHeader.HeaderLength - sizeof(int)).ToArray();
+            byte[] packetDataBytes = packetBytes.Skip(PacketHeader.HeaderLength - sizeof(int)).ToArray();
             //StringBuilder hex = new StringBuilder(packetBytes.Length * 2);
             //Log.Debug("Raw Serialized Packet: \n" + hex.ToString());
             if (packetDataBytes.Length > 1024 && !packet.Flags.HasFlag(PacketFlags.Compressed))
@@ -1769,7 +1769,7 @@ namespace SocketNetworking.Client
             int written = (int)writer.Length;
             packet.Size = written;
             //Log.Debug($"Send Packet: {packet}");
-            if (written != (packetFull.Length + 4))
+            if (written != (packetFull.Length + sizeof(int)))
             {
                 Log.Error($"Trying to send corrupted size! {packet}");
                 return null;
@@ -1932,7 +1932,7 @@ namespace SocketNetworking.Client
             //Log.Debug("Active Flags: " + string.Join(", ", header.Flags.GetActiveFlags()));
             //Log.Debug($"Inbound Packet Info, Size Of Full Packet: {header.Size}, Type: {header.Type}, Target: {header.NetworkIDTarget}, CustomPacketID: {header.CustomPacketID}");
             byte[] rawPacket = fullPacket;
-            if (header.Size + 4 != fullPacket.Length)
+            if (header.Size + sizeof(int) != fullPacket.Length)
             {
                 throw new InvalidOperationException($"Packet Length in header ({header.Size}) and the actual read data ({fullPacket.Length}) don't match!");
             }

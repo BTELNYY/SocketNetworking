@@ -14,22 +14,9 @@ namespace SocketNetworking.Shared.Transports
     public class TcpTransport : NetworkTransport
     {
         /// <summary>
-        /// This property is not supported on the <see cref="TcpTransport"/> as there is no buffer to set for the <see cref="NetworkTransport"/>. To modify actual buffer sizes, see <see cref="TcpClient.ReceiveBufferSize"/> and <see cref="TcpClient.SendBufferSize"/>. The <see cref="TcpClient"/> can be found at <see cref="TcpSocketClient"/>.
-        /// </summary>
-        public int BufferSize { get; set; } = Packet.MaxPacketSize;
-
-        /// <summary>
         /// Internal Buffer, will be modified
         /// </summary>
-        public byte[] Buffer { get; protected set; } = new byte[] { };
-
-        /// <summary>
-        /// Forcibly overwrites the <see cref="Buffer"/>
-        /// </summary>
-        public void FlushBuffer()
-        {
-            Buffer = new byte[BufferSize];
-        }
+        public byte[] Buffer { get; protected set; } = Array.Empty<byte>();
 
         public TcpTransport()
         {
@@ -246,7 +233,7 @@ namespace SocketNetworking.Shared.Transports
 
         byte[] buffer = new byte[Packet.MaxPacketSize];
 
-        readonly byte[] packetSizeBuffer = new byte[4];
+        readonly byte[] packetSizeBuffer = new byte[sizeof(int)];
 
         /// <summary>
         /// Attempts to read a full packet. (this blocks the TCP connection until it can be read)
@@ -261,7 +248,7 @@ namespace SocketNetworking.Shared.Transports
                     Log.GlobalWarning("Tcp Transport is not connecting but is trying to read.");
                     break;
                 }
-                if (DataAmountAvailable >= 4)
+                if (DataAmountAvailable >= sizeof(int))
                 {
                     Stream.Read(packetSizeBuffer, 0, packetSizeBuffer.Length);
                     int bodySize = BitConverter.ToInt32(packetSizeBuffer, 0);
@@ -270,12 +257,12 @@ namespace SocketNetworking.Shared.Transports
                     {
                         break;
                     }
-                    buffer = new byte[bodySize + 4];
+                    buffer = new byte[bodySize + sizeof(int)];
                     for (int i = 0; i < packetSizeBuffer.Length; i++)
                     {
                         buffer[i] = packetSizeBuffer[i];
                     }
-                    int curSize = 4;
+                    int curSize = sizeof(int);
                     while (curSize < buffer.Length)
                     {
                         int result = Stream.ReadByte();

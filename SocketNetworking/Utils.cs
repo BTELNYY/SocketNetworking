@@ -51,6 +51,5 @@ namespace SocketNetworking
             }
             return bytes;
         }
-
     }
 }
