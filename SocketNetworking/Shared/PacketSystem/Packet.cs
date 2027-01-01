@@ -164,7 +164,7 @@ namespace SocketNetworking.Shared.PacketSystem
         /// <summary>
         /// Maximum size of the header (in bytes).
         /// </summary>
-        public const int HeaderLength = 7;
+        public const int HeaderLength = sizeof(int) + sizeof(byte) + sizeof(short);
 
         /// <summary>
         /// Packet Size, including the initial 4 byte size value. (of this header).

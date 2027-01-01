@@ -1963,9 +1963,9 @@ namespace SocketNetworking.Client
             {
                 packetDataBytes = packetDataBytes.Decompress();
             }
-            if (header.Size + 4 < fullPacket.Length)
+            if (header.Size + sizeof(int) < fullPacket.Length)
             {
-                Log.Warning($"Header provided size is less then the actual packet length! Header: {header.Size}, Actual Packet Size: {fullPacket.Length - 4}");
+                Log.Warning($"Header provided size is less then the actual packet length! Header: {header.Size}, Actual Packet Size: {fullPacket.Length - sizeof(int)}");
             }
             //Log.Debug($"(RECEIVE) Header Bytes: {headerBytes.Length}, Body: {packetBytes.Length.ToString()}");
             fullPacket = packetHeaderBytes.Concat(packetDataBytes).ToArray();
@@ -2934,7 +2934,7 @@ namespace SocketNetworking.Client
             {
                 _ = Task.Run(() =>
                 {
-                    int passkey = BitConverter.ToInt32(Utils.GenerateRandomBytes(4), 0);
+                    int passkey = BitConverter.ToInt32(Utils.GenerateRandomBytes(sizeof(int)), 0);
                     NetworkTransport transport = (NetworkTransport)Activator.CreateInstance(Transport.GetType());
                     bool serverExpecting = NetworkInvokeBlockingOnClient<bool>((Func<NetworkHandle, int, bool>)RpcExpectConnectionWithPasskey, 5000, passkey);
                     if (!serverExpecting)

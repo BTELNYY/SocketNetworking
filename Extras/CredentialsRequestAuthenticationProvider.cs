@@ -194,7 +194,7 @@ namespace SocketNetworking.Extras
 
         public int GetLength()
         {
-            return (int)Serialize().Length;
+            return sizeof(bool) + sizeof(bool);
         }
 
         public ByteWriter Serialize()

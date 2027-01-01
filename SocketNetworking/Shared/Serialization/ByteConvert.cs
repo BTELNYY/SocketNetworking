@@ -336,7 +336,7 @@ namespace SocketNetworking.Shared.Serialization
                 object obj = Activator.CreateInstance(data.Type);
                 IByteSerializable serializable = (IByteSerializable)obj;
                 //skip 4 bytes to ignore the length of the data.
-                read = serializable.Deserialize(data.Data.Skip(4).ToArray()).ReadBytes;
+                read = serializable.Deserialize(data.Data.Skip(sizeof(int)).ToArray()).ReadBytes;
                 return serializable;
             }
 

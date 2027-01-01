@@ -497,7 +497,7 @@ namespace SocketNetworking.Shared.Streams
 
         public int GetLength()
         {
-            return (int)Serialize().Length;
+            return sizeof(long) + (sizeof(bool) * 3);
         }
 
         public ByteWriter Serialize()
@@ -540,7 +540,7 @@ namespace SocketNetworking.Shared.Streams
 
         public int GetLength()
         {
-            return (int)Serialize().Length;
+            return sizeof(ushort) + sizeof(long) + sizeof(int);
         }
 
         public ByteWriter Serialize()
